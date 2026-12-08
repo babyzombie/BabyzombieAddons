@@ -48,7 +48,7 @@ public final class CakeBuffTracker {
                 {"1\uE027 True Defense", "§f1\uE027 True Defense   "},
                 {"1\uE021 Sea Creature Chance", "§31\uE021 Sea Creature Chance   "},
                 {"1\uE01A Magic Find", "§b1\uE01A Magic Find   "},
-                {"1\uE013 Pet Luck", "§d1\uE013 Pet Luck   "},
+                {"1\uE013 Pet Growth", "§d1\uE013 Pet Growth   "},
                 {"1\uE006 Cold Resistance", "§b1\uE006 Cold Resistance   "},
                 {"10\uE020 Rift Time", "§a10\uE020 Rift Time   "},
                 {"5\uE053 Mining Fortune", "§65\uE053 Mining Fortune   "},
