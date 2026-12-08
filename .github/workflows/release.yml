@@ -10,8 +10,19 @@ permissions:
   pull-requests: read
 
 jobs:
-  build-main:
+  build:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 26.3 编译通过前，它的失败不阻塞发布（26.2 的 jar 照常发）
+        mc: ['26.2', '26.3']
+        include:
+          - mc: '26.2'
+            allowed_failure: false
+          - mc: '26.3'
+            allowed_failure: true
+    continue-on-error: ${{ matrix.allowed_failure }}
 
     steps:
       - name: Checkout
@@ -29,8 +40,8 @@ jobs:
           path: |
             ~/.gradle/caches/fabric-loom
             ~/.gradle/caches/minecraft
-          key: loom-${{ runner.os }}-${{ hashFiles('gradle.properties') }}
-          restore-keys: loom-${{ runner.os }}-
+          key: loom-${{ runner.os }}-${{ matrix.mc }}-${{ hashFiles('gradle.properties', 'stonecutter.properties.toml') }}
+          restore-keys: loom-${{ runner.os }}-${{ matrix.mc }}-
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -38,68 +49,24 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
 
-      - name: Build main
+      - name: Build Minecraft ${{ matrix.mc }}
         run: |
           TAG="${{ github.ref_name }}"
           VERSION="${TAG#v}"
           sed -i "s/^mod_version=.*/mod_version=${VERSION}/" gradle.properties
-          ./gradlew build
+          ./gradlew ":${{ matrix.mc }}:build"
 
-      - name: Upload main artifact
+      - name: Upload jars
         uses: actions/upload-artifact@v4
         with:
-          name: main-jars
+          name: jars-${{ matrix.mc }}
+          if-no-files-found: ignore
           path: |
-            build/libs/*.jar
-            !build/libs/*-sources.jar
-
-  build-sub:
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout 26.2 branch
-        uses: actions/checkout@v4
-        with:
-          ref: 26.2
-
-      - name: Set up JDK 25
-        uses: actions/setup-java@v4
-        with:
-          java-version: '25'
-          distribution: 'zulu'
-
-      - name: Cache Loom assets
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.gradle/caches/fabric-loom
-            ~/.gradle/caches/minecraft
-          key: loom-${{ runner.os }}-${{ hashFiles('gradle.properties') }}
-          restore-keys: loom-${{ runner.os }}-
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Make gradlew executable
-        run: chmod +x gradlew
-
-      - name: Build 26.2
-        run: |
-          TAG="${{ github.ref_name }}"
-          VERSION="${TAG#v}"
-          sed -i "s/^mod_version=.*/mod_version=${VERSION}/" gradle.properties
-          ./gradlew build
-
-      - name: Upload 26.2 artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: sub-jars
-          path: |
-            build/libs/*.jar
-            !build/libs/*-sources.jar
+            versions/${{ matrix.mc }}/build/libs/*.jar
+            !versions/${{ matrix.mc }}/build/libs/*-sources.jar
 
   release:
-    needs: [build-main, build-sub]
+    needs: [build]
     runs-on: ubuntu-latest
 
     steps:
@@ -137,7 +104,7 @@ jobs:
         with:
           name: Release ${{ github.ref_name }}
           body_path: changelog-bilingual.md
-          files: artifacts/**/*
+          files: artifacts/**/*.jar
           generate_release_notes: false
 
       - name: Sync to Gitee

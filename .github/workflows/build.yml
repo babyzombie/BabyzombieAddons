@@ -7,6 +7,11 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Stonecutter 多版本：26.3 目前编译不通过，失败也算一种结果，先让它红着
+        mc: ['26.2', '26.3']
 
     steps:
       - name: Checkout
@@ -24,8 +29,8 @@ jobs:
           path: |
             ~/.gradle/caches/fabric-loom
             ~/.gradle/caches/minecraft
-          key: loom-${{ runner.os }}-${{ hashFiles('gradle.properties') }}
-          restore-keys: loom-${{ runner.os }}-
+          key: loom-${{ runner.os }}-${{ matrix.mc }}-${{ hashFiles('gradle.properties', 'stonecutter.properties.toml') }}
+          restore-keys: loom-${{ runner.os }}-${{ matrix.mc }}-
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -38,14 +43,15 @@ jobs:
       - name: Set dev version
         run: |
           SHORT_SHA=$(git rev-parse --short HEAD)
-          echo "ARTIFACT_NAME=BabyzombieAddons-dev-$SHORT_SHA" >> $GITHUB_ENV
           echo "VERSION_PREFIX=dev-$SHORT_SHA" >> $GITHUB_ENV
 
-      - name: Build
-        run: ./gradlew build -Pversion_prefix="$VERSION_PREFIX"
+      - name: Build Minecraft ${{ matrix.mc }}
+        run: ./gradlew ":${{ matrix.mc }}:build" -Pversion_prefix="$VERSION_PREFIX"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ env.ARTIFACT_NAME }}
-          path: build/libs/*.jar
+          name: BabyzombieAddons-dev-${{ github.sha }}-mc${{ matrix.mc }}
+          path: |
+            versions/${{ matrix.mc }}/build/libs/*.jar
+            !versions/${{ matrix.mc }}/build/libs/*-sources.jar

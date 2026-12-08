@@ -4,6 +4,28 @@ pluginManagement {
             name = 'Fabric'
             url = 'https://maven.fabricmc.net/'
         }
+        maven {
+            name = 'KikuGie'
+            url = 'https://maven.kikugie.dev/releases'
+        }
+        mavenCentral()
         gradlePluginPortal()
+    }
+}
+
+plugins {
+    id 'dev.kikugie.stonecutter' version '0.10'
+}
+
+stonecutter {
+    // 本工程使用 Groovy DSL
+    kotlinController = false
+    centralScript = 'build.gradle'
+
+    // IDEA 会把这个调用误判成 TaskContainer.create 并标弃用，属误报（运行时走 Stonecutter 的扩展方法）
+    create(rootProject) {
+        // 共享源码在根 src/，两个版本各自生成到 versions/<版本>/build/generated
+        versions '26.2', '26.3'
+        vcsVersion = '26.2'
     }
 }

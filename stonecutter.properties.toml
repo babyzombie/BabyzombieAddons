@@ -1,0 +1,29 @@
+# Stonecutter 结构化属性（0.10）
+# 顶层 = 所有版本共用；["x.y"] 分节 = 该节点覆盖/新增
+# 构建脚本里用 sc.properties['deps.xxx'] 读取
+
+deps.fabric_loader = "0.20.1"
+deps.flk = "1.14.4+kotlin.2.5.0"
+deps.mixinextras = "0.5.5"
+deps.hypixel_mod_api = "1.0.3+build.1+mc26.1"
+deps.hypixel_core_api = "1.0.3"
+# Modern UI 仅 compileOnly（伪 mixin 目标签名校验），官方只发布到 26.1.2，继续钉同一个版本
+deps.modern_ui = "uf6cAgLr"
+
+["26.2"]
+deps.fabric_api = "0.161.1+26.2"
+deps.moulconfig = "modern-26.2:4.8.0"
+deps.mod_menu = "20.0.4"
+deps.rei = "26.2.821"
+deps.rrv = "9.0.2+26.2"
+deps.skyblocker_liap = "v6.12.0-beta.1+26.2"
+deps.sodium = "mc26.2-0.9.4-fabric"
+
+["26.3"]
+deps.fabric_api = "0.168.0+26.3"
+deps.moulconfig = "modern-26.3:4.8.0"
+deps.mod_menu = "21.0.2"
+deps.rei = "26.3.824"
+deps.rrv = "9.0.2+26.3"
+deps.skyblocker_liap = "v6.12.0-beta.1+26.3"
+deps.sodium = "mc26.3-0.9.4-fabric"

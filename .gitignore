@@ -49,5 +49,8 @@ bin/
 run/
 run-*/
 
+# stonecutter（各版本节点由构建生成，不入库）
+versions/
+
 # trae
 .trae/
