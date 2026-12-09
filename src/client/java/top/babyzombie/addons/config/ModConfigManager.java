@@ -17,6 +17,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.Nullable;
 import top.babyzombie.addons.BabyzombieAddonsClient;
+import top.babyzombie.addons.config.gui.GuiOptionEditorInputConstantsKey;
 import top.babyzombie.addons.config.gui.WideSliderEditor;
 import top.babyzombie.addons.module.misc.CopyItemInfoKey;
 import top.babyzombie.addons.module.misc.SecondPersonKey;
@@ -67,6 +68,8 @@ public final class ModConfigManager {
         var builder = new ManagedConfigBuilder<ModConfig>(CONFIG_FILE, ModConfig.class);
         builder.jsonMapper(mapper -> {
             mapper.getGsonBuilder().setPrettyPrinting();
+            mapper.getGsonBuilder().registerTypeAdapter(com.mojang.blaze3d.platform.InputConstants.Key.class,
+                    new KeyTypeAdapter());
             return kotlin.Unit.INSTANCE;
         });
         // Log config load/save errors instead of silently swallowing them
@@ -81,6 +84,11 @@ public final class ModConfigManager {
         // Replace default slider with our wider version (only affects our config)
         builder.<ConfigEditorSlider>customProcessor(ConfigEditorSlider.class,
                 (option, ann) -> new WideSliderEditor(option, ann.minValue(), ann.maxValue(), ann.minStep()));
+        // 键位编辑器：存 InputConstants.Key（名字序列化），不受键码空间变化影响
+        builder.<ConfigEditorKeyMapping>customProcessor(ConfigEditorKeyMapping.class,
+                (option, ann) -> new GuiOptionEditorInputConstantsKey(option,
+                        ann.defaultKey() < 0 ? com.mojang.blaze3d.platform.InputConstants.UNKNOWN
+                                : ann.type().getOrCreate(ann.defaultKey())));
         MANAGED_CONFIG = new ManagedConfig<>(builder);
     }
 
@@ -95,7 +103,7 @@ public final class ModConfigManager {
 
     public static void init() {
         MANAGED_CONFIG.reloadFromFile();
-        save();
+            save();
         // Reactively update editor wide mode when toggle changes
         Property<Boolean> wideProp = get().misc.wideMoulConfig;
         wideProp.addObserver((oldVal, newVal) -> {
@@ -114,14 +122,14 @@ public final class ModConfigManager {
     /** 打开设置页面前：从 KeyMapping 读值 → 写入 config 字段，保证 UI 显示最新值 */
     static void syncConfigFromKeyMappings() {
         var cfg = get();
-        cfg.general.cancelKeyRelease = KeyBindingUtil.keyCodeFrom(BabyzombieAddonsClient.cancelKeyBindingRelease);
-        cfg.general.secondPerson = KeyBindingUtil.keyCodeFrom(SecondPersonKey.KEY);
-        cfg.general.handRender.toggleHandRenderKey = KeyBindingUtil.keyCodeFrom(BabyzombieAddonsClient.toggleHandRenderKey);
-        cfg.general.entityHider.toggleKey = KeyBindingUtil.keyCodeFrom(BabyzombieAddonsClient.entityHiderToggleKey);
-        cfg.general.waypointMarker.markerKey = KeyBindingUtil.keyCodeFrom(WaypointMarkerModule.key);
-        cfg.popup.popupYes = KeyBindingUtil.keyCodeFrom(PopupEventsModule.keyYes);
-        cfg.popup.popupNo = KeyBindingUtil.keyCodeFrom(PopupEventsModule.keyNo);
-        cfg.misc.copyItemInfo = KeyBindingUtil.keyCodeFrom(CopyItemInfoKey.KEY);
+        cfg.general.cancelKeyRelease = KeyBindingUtil.keyFrom(BabyzombieAddonsClient.cancelKeyBindingRelease);
+        cfg.general.secondPerson = KeyBindingUtil.keyFrom(SecondPersonKey.KEY);
+        cfg.general.handRender.toggleHandRenderKey = KeyBindingUtil.keyFrom(BabyzombieAddonsClient.toggleHandRenderKey);
+        cfg.general.entityHider.toggleKey = KeyBindingUtil.keyFrom(BabyzombieAddonsClient.entityHiderToggleKey);
+        cfg.general.waypointMarker.markerKey = KeyBindingUtil.keyFrom(WaypointMarkerModule.key);
+        cfg.popup.popupYes = KeyBindingUtil.keyFrom(PopupEventsModule.keyYes);
+        cfg.popup.popupNo = KeyBindingUtil.keyFrom(PopupEventsModule.keyNo);
+        cfg.misc.copyItemInfo = KeyBindingUtil.keyFrom(CopyItemInfoKey.KEY);
     }
 
     /** 关闭设置页面后：从 config 字段 → 写入 KeyMapping */
@@ -136,6 +144,10 @@ public final class ModConfigManager {
         KeyBindingUtil.syncToKeyMapping(PopupEventsModule.keyNo, cfg.popup.popupNo);
         KeyBindingUtil.syncToKeyMapping(CopyItemInfoKey.KEY, cfg.misc.copyItemInfo);
         KeyMapping.resetMapping();
+        // 同步进 KeyMapping 后必须落盘 options.txt，否则重启后原版仍按旧绑定恢复
+        try {
+            Minecraft.getInstance().options.save();
+        } catch (Exception _) {}
     }
 
     public static Screen createGUI(@Nullable Screen parent) {

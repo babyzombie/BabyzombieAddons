@@ -4,7 +4,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.inventory.ContainerInput;
 import top.babyzombie.addons.config.ModConfigManager;
-import top.babyzombie.addons.util.ChatUtils;
+import top.babyzombie.addons.util.ChatUtils;import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.regex.Pattern;
 
@@ -40,11 +40,10 @@ public final class PetPageKeyHandler {
     /**
      * 处理按键事件（键盘或绑定的鼠标按键）。
      *
-     * @param keyCode 键码：键盘为 GLFW 键码（来自 KeyEvent.key()），
-     *                鼠标按键为 0-7（来自 MouseButtonEvent.button()，约定同 KeyBindingUtil.toKey）
+     * @param key 按键（键盘/鼠标，统一为 {@link InputConstants.Key}）
      * @return true 如果按键被消费（应阻止传递给原版逻辑）
      */
-    public static boolean handleKeyPress(int keyCode) {
+    public static boolean handleKeyPress(InputConstants.Key key) {
         var mc = Minecraft.getInstance();
         if (!(mc.gui.screen() instanceof AbstractContainerScreen<?> screen)) return false;
 
@@ -55,19 +54,19 @@ public final class PetPageKeyHandler {
         var kb = ModConfigManager.get().skyblock.pet.petPageKeyBindings;
 
         // 翻页键
-        if (keyCode == kb.prevPage && kb.prevPage != -1) {
+        if (key.equals(kb.prevPage) && kb.prevPage != InputConstants.UNKNOWN) {
             clickSlot(screen, PREV_PAGE_SLOT);
             return true;
         }
-        if (keyCode == kb.nextPage && kb.nextPage != -1) {
+        if (key.equals(kb.nextPage) && kb.nextPage != InputConstants.UNKNOWN) {
             clickSlot(screen, NEXT_PAGE_SLOT);
             return true;
         }
 
         // 宠物槽位键
-        int[] slotKeys = kb.slotKeys();
+        InputConstants.Key[] slotKeys = kb.slotKeys();
         for (int i = 0; i < slotKeys.length; i++) {
-            if (keyCode == slotKeys[i] && slotKeys[i] != -1) {
+            if (key.equals(slotKeys[i]) && slotKeys[i] != InputConstants.UNKNOWN) {
                 clickSlot(screen, PET_SLOTS[i]);
                 return true;
             }

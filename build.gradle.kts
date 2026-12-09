@@ -129,8 +129,7 @@ val extraMixinsJson = if (sc.current.parsed >= "26.3") {
     ",\n    \"entity.LivingEntitySwingAccessor\",\n    \"entity.SwingStateAccessor\"," +
         "\n    \"window.WindowCloseAccessor\",\n    \"window.WindowSdlEventMixin\"," +
         "\n    \"render.InputConstantsGuardMixin\",\n    \"chat.KeyboardHandlerCharTypedMixin\"," +
-        "\n    \"render.GlowOutlinePassMixin\",\n    \"render.FirstPersonHandsSwapMixin\"," +
-        "\n    \"compat.MoulKeybindEditorMixin\",\n    \"compat.MoulKeybindDisplayMixin\""
+        "\n    \"render.GlowOutlinePassMixin\",\n    \"render.FirstPersonHandsSwapMixin\""
 } else {
     ""
 }
@@ -146,8 +145,6 @@ stonecutter {
         disable(sc.current.parsed < "26.3", "top/babyzombie/addons/mixin/chat/KeyboardHandlerCharTypedMixin.java")
         disable(sc.current.parsed < "26.3", "top/babyzombie/addons/mixin/render/GlowOutlinePassMixin.java")
         disable(sc.current.parsed < "26.3", "top/babyzombie/addons/mixin/render/FirstPersonHandsSwapMixin.java")
-        disable(sc.current.parsed < "26.3", "top/babyzombie/addons/mixin/compat/MoulKeybindEditorMixin.java")
-        disable(sc.current.parsed < "26.3", "top/babyzombie/addons/mixin/compat/MoulKeybindDisplayMixin.java")
     }
 }
 

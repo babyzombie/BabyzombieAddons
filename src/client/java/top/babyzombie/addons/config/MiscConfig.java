@@ -1,4 +1,6 @@
 package top.babyzombie.addons.config;
+
+import com.mojang.blaze3d.platform.InputConstants;
 import com.google.gson.annotations.Expose;
 
 import io.github.notenoughupdates.moulconfig.annotations.*;
@@ -50,9 +52,9 @@ public class MiscConfig {
 
     @Expose
     @ConfigOption(name = "config.babyzombieaddons.option.copyItemInfo", desc = "config.babyzombieaddons.option.copyItemInfo.desc")
-    @ConfigEditorKeybind(defaultKey = -1)
+    @ConfigEditorKeyMapping(defaultKey = -1)
     @SearchTag("copy") @SearchTag("key")
-    public int copyItemInfo = -1;
+    public InputConstants.Key copyItemInfo = InputConstants.UNKNOWN;
 
     @Expose
     @ConfigOption(name = "config.babyzombieaddons.option.maxDebugEntities", desc = "config.babyzombieaddons.option.maxDebugEntities.desc")

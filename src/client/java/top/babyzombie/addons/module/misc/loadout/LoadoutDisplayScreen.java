@@ -547,20 +547,21 @@ public class LoadoutDisplayScreen extends Screen {
     @Override
     public boolean keyPressed(KeyEvent e) {
         if (e.key() == InputConstants.KEY_ESCAPE) { doClose(); return true; }
-        if (e.key() == ModConfigManager.get().skyblock.loadout.keyBindings.closeKey) { doClose(); return true; }
-
         var kb = ModConfigManager.get().skyblock.loadout.keyBindings;
-        int[] presetKeys = kb.presetKeys();
+        InputConstants.Key key = InputConstants.Type.KEYSYM.getOrCreate(e.key());
+        if (key.equals(kb.closeKey)) { doClose(); return true; }
+
+        InputConstants.Key[] presetKeys = kb.presetKeys();
         for (int i = 0; i < presetKeys.length; i++) {
-            if (e.key() == presetKeys[i]) {
+            if (key.equals(presetKeys[i])) {
                 clickPreset(i);
                 return true;
             }
         }
 
-        if (e.key() == kb.prevPage) { doPrevPage(); return true; }
+        if (key.equals(kb.prevPage)) { doPrevPage(); return true; }
 
-        if (e.key() == kb.nextPage) { doNextPage(); return true; }
+        if (key.equals(kb.nextPage)) { doNextPage(); return true; }
 
         return super.keyPressed(e);
     }
@@ -568,13 +569,14 @@ public class LoadoutDisplayScreen extends Screen {
     /** 处理绑定到鼠标按键（0-7，含左/右/中键与侧键）的快捷键；命中返回 true */
     private boolean handleMouseKey(int btn) {
         var kb = ModConfigManager.get().skyblock.loadout.keyBindings;
-        if (btn == kb.closeKey) { doClose(); return true; }
-        int[] presetKeys = kb.presetKeys();
+        InputConstants.Key key = InputConstants.Type.MOUSE.getOrCreate(btn);
+        if (key.equals(kb.closeKey)) { doClose(); return true; }
+        InputConstants.Key[] presetKeys = kb.presetKeys();
         for (int i = 0; i < presetKeys.length; i++) {
-            if (btn == presetKeys[i]) { clickPreset(i); return true; }
+            if (key.equals(presetKeys[i])) { clickPreset(i); return true; }
         }
-        if (btn == kb.prevPage) { doPrevPage(); return true; }
-        if (btn == kb.nextPage) { doNextPage(); return true; }
+        if (key.equals(kb.prevPage)) { doPrevPage(); return true; }
+        if (key.equals(kb.nextPage)) { doNextPage(); return true; }
         return false;
     }
 

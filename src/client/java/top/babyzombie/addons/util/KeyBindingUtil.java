@@ -17,37 +17,30 @@ public final class KeyBindingUtil {
 
     private KeyBindingUtil() {}
 
+    /** 用当前版本的 {@code InputConstants.KEY_*} 常量注册键位；负数等表示未绑定。 */
     public static KeyMapping register(String translationKey, int defaultKey) {
-        // defaultKey 是当前版本 InputConstants 常量（26.3 已是 scancode），不能再做旧码转换；
-        // 负数（-1）在 26.3 要用 UNKNOWN 的值，否则 KeyMapping.setAll 会越界
-        int code = defaultKey < 0 ? InputConstants.UNKNOWN.getValue() : defaultKey;
+        InputConstants.Key key = defaultKey < 0
+                ? InputConstants.UNKNOWN
+                : InputConstants.Type.KEYSYM.getOrCreate(defaultKey);
+        return register(translationKey, key);
+    }
+
+    public static KeyMapping register(String translationKey, InputConstants.Key defaultKey) {
         var km = KeyMappingHelper.registerKeyMapping(
-                new KeyMapping(translationKey, InputConstants.Type.KEYSYM, code, CATEGORY));
+                new KeyMapping(translationKey, defaultKey.getType(), defaultKey.getValue(), CATEGORY));
         all.add(km);
         return km;
     }
 
     public static List<KeyMapping> getAll() { return all; }
 
-    /**
-     * 将配置中的 int 键码同步到 KeyMapping 对象。
-     */
-    public static void syncToKeyMapping(KeyMapping km, int configKeyCode) {
-        km.setKey(toKey(configKeyCode));
+    /** 把配置里的键位同步到 KeyMapping。 */
+    public static void syncToKeyMapping(KeyMapping km, InputConstants.Key key) {
+        km.setKey(key);
     }
 
-    /**
-     * 按 MC 惯例把配置中的裸键码（26.2/GLFW 语义）转换为 Key：
-     * 0-7 为鼠标按键，其余为键盘键。26.3 的换算交给 {@link KeyCodeCompat}。
-     */
-    public static InputConstants.Key toKey(int configKeyCode) {
-        return KeyCodeCompat.keyFromLegacy(configKeyCode);
-    }
-
-    /**
-     * 从 KeyMapping 读取当前键码，统一换算回配置使用的 GLFW 语义。
-     */
-    public static int keyCodeFrom(KeyMapping km) {
-        return KeyCodeCompat.legacyCodeFrom(((KeyMappingAccessor) (Object) km).getBoundKey());
+    /** 读取 KeyMapping 当前绑定值（与配置同为 {@link InputConstants.Key}）。 */
+    public static InputConstants.Key keyFrom(KeyMapping km) {
+        return ((KeyMappingAccessor) (Object) km).getBoundKey();
     }
 }

@@ -3,18 +3,16 @@ package top.babyzombie.addons.util;
 import com.mojang.blaze3d.platform.InputConstants;
 
 /**
- * 配置里的裸键码是 26.2 时代（GLFW）的语义，26.3 换成 SDL3 scancode 后，
- * 直接用旧值会越界（{@code InputConstants.isKeyDown} 按 scancode 索引）。
- * <p>这里在 26.3 分支把旧码转换成 SDL scancode，配置格式保持不变；
- * 26.2 分支原样返回。</p>
+ * 配置键位与当前版本键码的换算。
+ * <p>配置里存的键位是「当前版本原生语义」：26.2 是 GLFW 码（0-7 鼠标，其余键盘），
+ * 26.3 是 SDL（1-3 鼠标，&gt;=4 为 scancode）。跨版本升级时用 {@link KeybindMigration}
+ * 把旧值一次性迁移过来，之后不再做双向换算。</p>
  */
 public final class KeyCodeCompat {
     private KeyCodeCompat() {}
 
-    private static final int UNKNOWN = -1;
-
     /** 旧鼠标键（GLFW 0=左 1=右 2=中 3=侧1 4=侧2）转 SDL（1=左 2=中 3=右 4=侧1 5=侧2）。 */
-    private static int legacyMouseToSdl(int legacyMouse) {
+    static int legacyMouseToSdl(int legacyMouse) {
         return switch (legacyMouse) {
             case 0 -> 1;
             case 1 -> 3;
@@ -24,16 +22,16 @@ public final class KeyCodeCompat {
             case 5 -> 6;
             case 6 -> 7;
             case 7 -> 8;
-            default -> UNKNOWN;
+            default -> -1;
         };
     }
 
     /** 旧键盘码（GLFW key）转 SDL scancode；无法映射返回 -1。 */
-    private static int legacyKeyboardToSdl(int glfw) {
+    static int legacyKeyboardToSdl(int glfw) {
         // A-Z：GLFW 65..90 -> SDL 4..29
         if (glfw >= 65 && glfw <= 90) return glfw - 61;
-        // 0-9：GLFW 48..57 -> SDL 30..39（1..9 在前，0 在 39）
-        if (glfw >= 48 && glfw <= 57) return glfw == 48 ? 39 : glfw - 18;
+        // 0-9：GLFW 48..57 -> SDL 39（0）、30..38（1..9）
+        if (glfw >= 48 && glfw <= 57) return glfw == 48 ? 39 : glfw - 19;
         // F1-F12：GLFW 290..301 -> SDL 58..69
         if (glfw >= 290 && glfw <= 301) return glfw - 232;
         return switch (glfw) {
@@ -93,124 +91,50 @@ public final class KeyCodeCompat {
             case 345 -> 228; // right ctrl
             case 346 -> 230; // right alt
             case 347 -> 231; // right super
-            default -> UNKNOWN;
+            default -> -1;
         };
     }
 
-    /** 配置里的裸键码 → {@link InputConstants.Key}。 */
-    public static InputConstants.Key keyFromLegacy(int legacyCode) {
-        if (legacyCode < 0) return InputConstants.UNKNOWN;
+    /** 配置值 → {@link InputConstants.Key}（按当前版本原生语义解释）。 */
+    public static InputConstants.Key keyFromConfig(int code) {
+        if (code < 0) return InputConstants.UNKNOWN;
         //? if >=26.3 {
-        /*if (legacyCode <= 7) {
-            int mouse = legacyMouseToSdl(legacyCode);
-            return mouse == UNKNOWN ? InputConstants.UNKNOWN : InputConstants.Type.MOUSE.getOrCreate(mouse);
+        /*if (code <= 3) {
+            return InputConstants.Type.MOUSE.getOrCreate(code);
         }
-        int scancode = legacyKeyboardToSdl(legacyCode);
-        return scancode == UNKNOWN ? InputConstants.UNKNOWN : InputConstants.Type.KEYSYM.getOrCreate(scancode);
+        return InputConstants.Type.KEYSYM.getOrCreate(code);
         *///?} else {
-        if (legacyCode <= 7) {
-            return InputConstants.Type.MOUSE.getOrCreate(legacyCode);
+        if (code <= 7) {
+            return InputConstants.Type.MOUSE.getOrCreate(code);
         }
-        return InputConstants.Type.KEYSYM.getOrCreate(legacyCode);
+        return InputConstants.Type.KEYSYM.getOrCreate(code);
         //?}
     }
 
-    /**
-     * 配置里的裸键码 → KeyMapping 构造用的键盘码。
-     * <p>注意 26.3 的"未绑定"是 {@code InputConstants.UNKNOWN}（value = 0），
-     * 不是 -1：用 -1 构造的 KeyMapping 会在 {@code KeyMapping.setAll()} 里按 -1
-     * 索引 SDL 键盘状态而崩端。</p>
-     */
-    public static int keyboardCodeFromLegacy(int legacyCode) {
-        if (legacyCode < 0) return InputConstants.UNKNOWN.getValue();
+    /** 配置值 → KeyMapping 构造用的键盘码（鼠标键回退为 UNKNOWN）。 */
+    public static int keyboardCodeFromConfig(int code) {
+        if (code < 0) return InputConstants.UNKNOWN.getValue();
         //? if >=26.3 {
-        /*if (legacyCode <= 7) return InputConstants.UNKNOWN.getValue();
-        int converted = legacyKeyboardToSdl(legacyCode);
-        return converted == UNKNOWN ? InputConstants.UNKNOWN.getValue() : converted;
+        /*if (code <= 3) return InputConstants.UNKNOWN.getValue();
+        return code;
         *///?} else {
-        return legacyCode;
+        return code;
         //?}
     }
 
-    private static java.util.Map<Integer, Integer> buildInverse() {
-        var map = new java.util.HashMap<Integer, Integer>();
-        for (int glfw = 0; glfw <= 400; glfw++) {
-            int sdl = legacyKeyboardToSdl(glfw);
-            if (sdl != UNKNOWN) map.putIfAbsent(sdl, glfw);
+    /** 旧版数字键码 → {@link InputConstants.Key}（用于配置反序列化的兼容路径）。 */
+    public static InputConstants.Key keyFromLegacyNumber(int legacy) {
+        if (legacy < 0) return InputConstants.UNKNOWN;
+        //? if >=26.3 {
+        /*if (legacy <= 7) {
+            int mouse = legacyMouseToSdl(legacy);
+            return mouse < 0 ? InputConstants.UNKNOWN : InputConstants.Type.MOUSE.getOrCreate(mouse);
         }
-        return map;
-    }
-
-    private static final java.util.Map<Integer, Integer> SDL_TO_LEGACY = buildInverse();
-
-    private static int sdlMouseToLegacy(int sdlMouse) {
-        return switch (sdlMouse) {
-            case 1 -> 0;
-            case 3 -> 1;
-            case 2 -> 2;
-            case 4 -> 3;
-            case 5 -> 4;
-            case 6 -> 5;
-            case 7 -> 6;
-            case 8 -> 7;
-            default -> UNKNOWN;
-        };
-    }
-
-    /** {@link InputConstants.Key} → 配置里的裸键码（26.3 反向换算回 GLFW 语义）。 */
-    public static int legacyCodeFrom(InputConstants.Key key) {
-        if (key == null) return UNKNOWN;
-        //? if >=26.3 {
-        /*if (key.getType() == InputConstants.Type.MOUSE) {
-            return sdlMouseToLegacy(key.getValue());
-        }
-        return SDL_TO_LEGACY.getOrDefault(key.getValue(), UNKNOWN);
+        int scancode = legacyKeyboardToSdl(legacy);
+        return scancode < 0 ? InputConstants.UNKNOWN : InputConstants.Type.KEYSYM.getOrCreate(scancode);
         *///?} else {
-        return key.getValue();
-        //?}
-    }
-
-    // ── 配置编辑器（MoulConfig）与当前版本原生码之间的换算 ──
-    // 26.3 的 MoulConfig 键盘监听给的是 SDL 码，而配置里统一存 GLFW 语义，
-    // 所以在编辑器写入/显示两个边界做换算。
-
-    /** 当前版本的键盘常量 → 配置用的 GLFW 语义（用于字段初始值）。 */
-    public static int legacyDefault(int currentVersionKey) {
-        return keyToLegacy(currentVersionKey);
-    }
-
-    /** 当前版本原生键盘码 → 配置用的 GLFW 语义（编辑器写入）。 */
-    public static int keyToLegacy(int nativeKey) {
-        if (nativeKey < 0) return UNKNOWN;
-        //? if >=26.3 {
-        /*return SDL_TO_LEGACY.getOrDefault(nativeKey, UNKNOWN);
-        *///?} else {
-        return nativeKey;
-        //?}
-    }
-
-    /** 当前版本原生鼠标键 → 配置用的 GLFW 语义（编辑器写入）。 */
-    public static int mouseToLegacy(int nativeMouse) {
-        if (nativeMouse < 0) return UNKNOWN;
-        //? if >=26.3 {
-        /*return sdlMouseToLegacy(nativeMouse);
-        *///?} else {
-        return nativeMouse;
-        //?}
-    }
-
-    /** 配置里的 GLFW 语义 → 当前版本原生键码（编辑器显示）。 */
-    public static int legacyToNative(int legacyCode) {
-        if (legacyCode < 0) return InputConstants.UNKNOWN.getValue();
-        //? if >=26.3 {
-        /*if (legacyCode <= 7) {
-            int mouse = legacyMouseToSdl(legacyCode);
-            return mouse == UNKNOWN ? InputConstants.UNKNOWN.getValue() : mouse;
-        }
-        int scancode = legacyKeyboardToSdl(legacyCode);
-        return scancode == UNKNOWN ? InputConstants.UNKNOWN.getValue() : scancode;
-        *///?} else {
-        return legacyCode;
+        if (legacy <= 7) return InputConstants.Type.MOUSE.getOrCreate(legacy);
+        return InputConstants.Type.KEYSYM.getOrCreate(legacy);
         //?}
     }
 }

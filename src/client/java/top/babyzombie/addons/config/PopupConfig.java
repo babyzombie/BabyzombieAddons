@@ -13,15 +13,15 @@ public class PopupConfig {
 
     @Expose
     @ConfigOption(name = "config.babyzombieaddons.option.popupYes", desc = "config.babyzombieaddons.option.popupYes.desc")
-    @ConfigEditorKeybind(defaultKey = InputConstants.KEY_Y)
+    @ConfigEditorKeyMapping(defaultKey = InputConstants.KEY_Y)
     @SearchTag("popup") @SearchTag("key")
-    public int popupYes = InputConstants.KEY_Y;
+    public InputConstants.Key popupYes = InputConstants.Type.KEYSYM.getOrCreate(InputConstants.KEY_Y);
 
     @Expose
     @ConfigOption(name = "config.babyzombieaddons.option.popupNo", desc = "config.babyzombieaddons.option.popupNo.desc")
-    @ConfigEditorKeybind(defaultKey = InputConstants.KEY_N)
+    @ConfigEditorKeyMapping(defaultKey = InputConstants.KEY_N)
     @SearchTag("popup") @SearchTag("key")
-    public int popupNo = InputConstants.KEY_N;
+    public InputConstants.Key popupNo = InputConstants.Type.KEYSYM.getOrCreate(InputConstants.KEY_N);
 
     @Expose
     @ConfigOption(name = "config.babyzombieaddons.option.popupSound", desc = "config.babyzombieaddons.option.popupSound.desc")

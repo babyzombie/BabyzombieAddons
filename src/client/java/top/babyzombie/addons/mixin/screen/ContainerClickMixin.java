@@ -1,5 +1,6 @@
 package top.babyzombie.addons.mixin.screen;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -55,7 +56,7 @@ public abstract class ContainerClickMixin {
         // 宠物页面鼠标按键：用户把按键绑到鼠标（侧键等）时 keyPressed 收不到鼠标事件，
         // 必须在点击入口同样匹配；命中后取消本次点击（键码 0-7 = 鼠标按键，
         // 与键盘键码无交集，键盘绑定不会误触发）。
-        if (PetPageKeyHandler.handleKeyPress(event.button())) {
+        if (PetPageKeyHandler.handleKeyPress(InputConstants.Type.MOUSE.getOrCreate(event.button()))) {
             cir.setReturnValue(false);
             return;
         }
@@ -97,7 +98,7 @@ public abstract class ContainerClickMixin {
             }
         }
         // 宠物页面按键
-        if (PetPageKeyHandler.handleKeyPress(event.key())) {
+        if (PetPageKeyHandler.handleKeyPress(InputConstants.Type.KEYSYM.getOrCreate(event.key()))) {
             cir.setReturnValue(true);
         }
     }
