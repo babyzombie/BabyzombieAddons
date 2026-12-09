@@ -2,7 +2,12 @@ package top.babyzombie.addons.module.dungeon;
 
 import com.mojang.logging.LogUtils;
 import net.minecraft.resources.Identifier;
+//? if >=26.3 {
+/*import net.minecraft.server.packs.AbstractPackMetadataResources;
+import net.minecraft.server.packs.PackResources;
+*///?} else {
 import net.minecraft.server.packs.AbstractPackResources;
+//?}
 import net.minecraft.server.packs.PackLocationInfo;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.resources.IoSupplier;
@@ -27,7 +32,11 @@ import java.util.Set;
  * 自定义 .ogg 文件暴露为 MC 资源系统的一部分，
  * 使 {@code SoundManager} 能够正常加载和播放它们。
  */
+//? if >=26.3 {
+/*public final class CustomDiscPackResources extends AbstractPackMetadataResources implements PackResources {
+*///?} else {
 public final class CustomDiscPackResources extends AbstractPackResources {
+//?}
 
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String NAMESPACE = "babyzombieaddons";

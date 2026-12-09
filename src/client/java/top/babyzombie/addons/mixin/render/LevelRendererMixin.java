@@ -16,6 +16,7 @@ import top.babyzombie.addons.util.render.SecondCameraRenderer;
 
 @Mixin(LevelRenderer.class)
 public class LevelRendererMixin {
+    //? if <26.3 {
     // ── 深度拷贝 ──
     // 时机与 Skyblocker 一致：第一个 clearColorAndDepthTextures 之后（main 深度为上一帧完整深度）。
     // 26.2 帧图延迟执行下，executeSolid 后 main 深度可能尚未写入，拷贝会拿到无效内容。
@@ -29,10 +30,10 @@ public class LevelRendererMixin {
                 + "Lcom/mojang/blaze3d/textures/GpuTexture;D)V",
             ordinal = 0, shift = At.Shift.AFTER))
     private void copyDepth(CallbackInfo ci) {
-        // 照搬 Skyblocker 方案：主场景深度拷到独立深度纹理（PreparedRenderTypeMixin 用它替换 outline 深度附件）
         if (!GlowController.isAnyDepthTestRequested()) return;
         GlowDepthRenderer.INSTANCE.updateGlowDepthTexDepth();
     }
+    //?}
 
     // ── 实体追踪 ──
     @Inject(method = "submitEntities", at = @At(
@@ -55,6 +56,7 @@ public class LevelRendererMixin {
             + "Lnet/minecraft/client/renderer/SubmitNodeCollector;)V", shift = At.Shift.AFTER))
     private void clearEntity(CallbackInfo ci) { CurrentEntityTracker.STATE.remove(); }
 
+    //? if <26.3 {
     // ── 第二相机 outline 输出导向 ──
     // PreparedRenderType 的输出是它自己的 outputTarget(构造时缓存的引用,替换字段无效),
     // drawFromBuffer 里 RenderSystem.outputColorTextureOverride 优先于 outputTarget;
@@ -71,5 +73,5 @@ public class LevelRendererMixin {
     private void afterOutline(CallbackInfo ci) {
         if (SecondCameraRenderer.capturing) SecondCameraRenderer.endOutlineOverride();
     }
-
+    //?}
 }

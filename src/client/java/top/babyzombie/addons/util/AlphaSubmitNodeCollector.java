@@ -3,8 +3,6 @@ package top.babyzombie.addons.util;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.model.Model;
-import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
 import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.block.MovingBlockRenderState;
@@ -18,8 +16,6 @@ import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.client.resources.model.sprite.SpriteGetter;
 import net.minecraft.client.resources.model.sprite.SpriteId;
 import net.minecraft.network.chat.Component;
@@ -37,9 +33,21 @@ import java.util.Map;
 
 import net.minecraft.world.phys.shapes.VoxelShape;
 
+//? if >=26.3 {
+/*import net.minecraft.client.renderer.texture.UvMapping;
+import net.minecraft.client.resources.model.geometry.ItemQuads;
+*///?} else {
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
+//?}
+
 /**
  * SubmitNodeCollector 包装器：拦截 model/modelPart 提交，将 RenderType 替换为半透明变体，
  * 同时将 tintedColor 注入 alpha，实现玩家实体透明度。
+ * <p>26.3 把 {@code submitModel} 的 {@code TextureAtlasSprite} 换成了 {@code UvMapping}，
+ * 把 {@code submitItem} 的 {@code List<BakedQuad>} 换成了 {@code ItemQuads}，
+ * 并把 crumbling overlay 拆成了独立的 submitCrumblingOverlay。</p>
  */
 public class AlphaSubmitNodeCollector implements SubmitNodeCollector {
 
@@ -86,6 +94,15 @@ public class AlphaSubmitNodeCollector implements SubmitNodeCollector {
 
     // ===== submitModel =====
 
+    //? if >=26.3 {
+    /*@Override
+    public <S> void submitModel(Model<? super S> model, S state, PoseStack poseStack, RenderType renderType,
+                                int lightCoords, int overlayCoords, int tintedColor,
+                                UvMapping uvMapping, int outlineColor) {
+        delegate.submitModel(model, state, poseStack, tryMakeTranslucent(renderType), lightCoords, overlayCoords,
+                applyAlpha(tintedColor), uvMapping, outlineColor);
+    }
+    *///?} else {
     @Override
     public <S> void submitModel(Model<? super S> model, S state, PoseStack poseStack, RenderType renderType,
                                 int lightCoords, int overlayCoords, int tintedColor,
@@ -94,9 +111,29 @@ public class AlphaSubmitNodeCollector implements SubmitNodeCollector {
         delegate.submitModel(model, state, poseStack, tryMakeTranslucent(renderType), lightCoords, overlayCoords,
                 applyAlpha(tintedColor), sprite, outlineColor, crumblingOverlay);
     }
+    //?}
 
-    // ===== submitModelPart =====
+    // ===== submitCrumblingOverlay（26.3 起独立） =====
 
+    //? if >=26.3 {
+    /*@Override
+    public <S> void submitCrumblingOverlay(Model<? super S> model, S state, PoseStack poseStack, RenderType renderType,
+                                           int lightCoords, int overlayCoords, int tintedColor,
+                                           ModelFeatureRenderer.CrumblingOverlay crumblingOverlay) {
+        delegate.submitCrumblingOverlay(model, state, poseStack, tryMakeTranslucent(renderType), lightCoords,
+                overlayCoords, applyAlpha(tintedColor), crumblingOverlay);
+    }
+
+    @Override
+    public void submitTextBackground(PoseStack poseStack, float x, float y, float width, float height,
+                                     int color, Font.DisplayMode displayMode, int lightCoords) {
+        delegate.submitTextBackground(poseStack, x, y, width, height, applyAlpha(color), displayMode, lightCoords);
+    }
+    *///?}
+
+    // ===== submitModelPart（26.3 走默认实现，会回到上面的 submitModel） =====
+
+    //? if <26.3 {
     @Override
     public void submitModelPart(ModelPart modelPart, PoseStack poseStack, RenderType renderType,
                                 int lightCoords, int overlayCoords, @Nullable TextureAtlasSprite sprite,
@@ -105,9 +142,19 @@ public class AlphaSubmitNodeCollector implements SubmitNodeCollector {
         delegate.submitModelPart(modelPart, poseStack, tryMakeTranslucent(renderType), lightCoords, overlayCoords,
                 sprite, applyAlpha(tintedColor), crumblingOverlay, outlineColor);
     }
+    //?}
 
     // ===== submitItem =====
 
+    //? if >=26.3 {
+    /*@Override
+    public void submitItem(PoseStack poseStack, ItemDisplayContext displayContext, int lightCoords,
+                           int overlayCoords, int outlineColor, int[] tintLayers,
+                           ItemQuads quads, ItemStackRenderState.FoilType foilType) {
+        delegate.submitItem(poseStack, displayContext, lightCoords, overlayCoords, outlineColor,
+                tintLayers, quads, foilType);
+    }
+    *///?} else {
     @Override
     public void submitItem(PoseStack poseStack, ItemDisplayContext displayContext, int lightCoords,
                            int overlayCoords, int outlineColor, int[] tintLayers,
@@ -115,6 +162,7 @@ public class AlphaSubmitNodeCollector implements SubmitNodeCollector {
         delegate.submitItem(poseStack, displayContext, lightCoords, overlayCoords, outlineColor,
                 tintLayers, quads, foilType);
     }
+    //?}
 
     // ===== 直接委托 =====
 
@@ -126,7 +174,13 @@ public class AlphaSubmitNodeCollector implements SubmitNodeCollector {
     @Override public void submitLeash(PoseStack p, EntityRenderState.LeashState l) { delegate.submitLeash(p, l); }
     @Override public void submitMovingBlock(PoseStack p, MovingBlockRenderState m, int outlineColor) { delegate.submitMovingBlock(p, m, outlineColor); }
     @Override public void submitBlockModel(PoseStack p, RenderType r, List<BlockStateModelPart> parts, int[] t, int l, int o, int ol) { delegate.submitBlockModel(p, r, parts, t, l, o, ol); }
+
+    //? if >=26.3 {
+    /*@Override public void submitBreakingBlockModel(PoseStack p, List<BlockStateModelPart> parts, int pr, boolean b) { delegate.submitBreakingBlockModel(p, parts, pr, b); }
+    *///?} else {
     @Override public void submitBreakingBlockModel(PoseStack p, List<BlockStateModelPart> parts, int pr) { delegate.submitBreakingBlockModel(p, parts, pr); }
+    //?}
+
     @Override public void submitCustomGeometry(PoseStack p, RenderType r, SubmitNodeCollector.CustomGeometryRenderer g) { delegate.submitCustomGeometry(p, r, g); }
     @Override public void submitQuadParticleGroup(QuadParticleRenderState particles) { delegate.submitQuadParticleGroup(particles); }
     @Override public void submitShapeOutline(PoseStack p, VoxelShape s, RenderType r, int c, float w, boolean a) { delegate.submitShapeOutline(p, s, r, c, w, a); }

@@ -68,7 +68,11 @@ public abstract class ContainerChatMixin extends Screen {
             ContainerChatHelper.getOverlay().extractRenderState(g, mouseX, mouseY, a);
         }
         // ALT 按住时：保护→⭐ 常显；分享→箭头 仅开关打开时
+        //? if >=26.3 {
+        /*if (InputConstants.isKeyDown(InputConstants.KEY_LALT)) {
+        *///?} else {
         if (InputConstants.isKeyDown(Minecraft.getInstance().getWindow(), InputConstants.KEY_LALT)) {
+        //?}
             boolean sharing = ContainerChatHelper.isActive() && ModConfigManager.get().general.chat.chatInContainer;
             StarIndicator.draw(g, mouseX, mouseY, sharing);
         }

@@ -66,7 +66,8 @@ public abstract class ContainerClickMixin {
     }
 
     // 收藏物品防丢弃（仅在自维护后端起效，GUI 内全域生效）
-    @Inject(method = "slotClicked", at = @At(value = "INVOKE",
+    @Inject(method = "slotClicked(Lnet/minecraft/world/inventory/Slot;IILnet/minecraft/world/inventory/ContainerInput;)V",
+            at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/multiplayer/MultiPlayerGameMode;handleContainerInput(IIILnet/minecraft/world/inventory/ContainerInput;Lnet/minecraft/world/entity/player/Player;)V"),
             cancellable = true)
     private void protectCollectedItem(Slot slot, int slotId, int buttonNum, ContainerInput containerInput, CallbackInfo ci) {

@@ -2,6 +2,8 @@ package top.babyzombie.addons.mixin.resource;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.packs.PackLocationInfo;
+//? if >=26.3
+//import net.minecraft.server.packs.PackMetadataResources;
 import net.minecraft.server.packs.PackSelectionConfig;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.repository.KnownPack;
@@ -18,6 +20,7 @@ import top.babyzombie.addons.module.dungeon.CustomDiscPackResources;
 import java.util.LinkedHashSet;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 
 /**
  * 在资源包仓库里注入自定义唱片的虚拟资源包，
@@ -61,6 +64,18 @@ public abstract class PackRepositoryMixin {
             Pack profile = Pack.readMetaAndCreate(
                     location,
                     new Pack.ResourcesSupplier() {
+                        //? if >=26.3 {
+                        /*@Override
+                        public PackMetadataResources openMetadata(PackLocationInfo loc) {
+                            return packResources;
+                        }
+
+                        @Override
+                        public Stream<net.minecraft.server.packs.PackResources> openResources(
+                                PackLocationInfo loc, Pack.Metadata metadata) {
+                            return Stream.of(packResources);
+                        }
+                        *///?} else {
                         @Override
                         public net.minecraft.server.packs.PackResources openPrimary(
                                 PackLocationInfo loc) {
@@ -72,6 +87,7 @@ public abstract class PackRepositoryMixin {
                                 PackLocationInfo loc, Pack.Metadata metadata) {
                             return packResources;
                         }
+                        //?}
                     },
                     PackType.CLIENT_RESOURCES,
                     new PackSelectionConfig(true, Pack.Position.TOP, false)

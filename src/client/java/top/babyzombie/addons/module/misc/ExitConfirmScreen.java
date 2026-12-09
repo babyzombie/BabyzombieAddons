@@ -7,6 +7,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+//? if <26.3
 import org.lwjgl.glfw.GLFW;
 
 /**
@@ -45,7 +46,11 @@ public final class ExitConfirmScreen extends Screen {
         if (mc.gui.screen() instanceof ExitConfirmScreen) {
             mc.stop();
         } else {
+            //? if >=26.3 {
+            /*((top.babyzombie.addons.mixin.window.WindowCloseAccessor) (Object) mc.getWindow()).bza$setShouldClose(false);
+            *///?} else {
             GLFW.glfwSetWindowShouldClose(windowHandle, false);
+            //?}
             mc.gui.setScreen(new ExitConfirmScreen(mc.gui.screen(), Action.EXIT));
         }
     }

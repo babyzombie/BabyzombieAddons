@@ -24,7 +24,11 @@ public final class DebugScreenCommand {
         var guiH = win.getGuiScaledHeight();
         var guiScale = win.getGuiScale();
         var scaleFactor = win.calculateScale(0, mc.isEnforceUnicode());
+        //? if >=26.3 {
+        /*var fullscreen = mc.options.fullscreen().get();
+        *///?} else {
         var fullscreen = win.isFullscreen();
+        //?}
 
         var sb = new StringBuilder();
         sb.append("§6§l=== Screen Info ===\n");

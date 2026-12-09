@@ -87,7 +87,11 @@ public abstract class ReiScreenChatMixin {
         if (ContainerChatHelper.isActive()) {
             ContainerChatHelper.getOverlay().extractRenderState(g, mouseX, mouseY, a);
         }
+        //? if >=26.3 {
+        /*if (InputConstants.isKeyDown(InputConstants.KEY_LALT)) {
+        *///?} else {
         if (InputConstants.isKeyDown(Minecraft.getInstance().getWindow(), InputConstants.KEY_LALT)) {
+        //?}
             boolean sharing = ContainerChatHelper.isActive() && ModConfigManager.get().general.chat.chatInContainer;
             StarIndicator.draw(g, mouseX, mouseY, sharing);
         }

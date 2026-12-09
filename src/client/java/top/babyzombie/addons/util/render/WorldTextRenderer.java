@@ -115,11 +115,20 @@ public final class WorldTextRenderer {
                 // sample_lightmap(Sampler2, UV2)）。注意不能用 lightmap()：GUI 阶段 useUiLightmap 时
                 // uiLightmap 纹理未初始化返回 null，必须用 levelLightmap()（场景 lightmap，恒可用）
                 if (textureSetup.texure0() != null)
-                    renderPass.bindTexture("Sampler0", textureSetup.texure0(), textureSetup.sampler0());
+                    //? if >=26.3 {
+                /*renderPass.setUniform("Sampler0", textureSetup.texure0(), textureSetup.sampler0());
+                *///?} else {
+                renderPass.bindTexture("Sampler0", textureSetup.texure0(), textureSetup.sampler0());
+                //?}
                 var lightmapView = client.gameRenderer.levelLightmap();
                 if (lightmapView != null)
+                    //? if >=26.3 {
+                    /*renderPass.setUniform("Sampler2", lightmapView,
+                            RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+                    *///?} else {
                     renderPass.bindTexture("Sampler2", lightmapView,
-                        RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+                            RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+                    //?}
                 renderPass.setVertexBuffer(0, execInfo.vertexBuffer().slice());
                 renderPass.setIndexBuffer(execInfo.indexBuffer(), execInfo.indexType());
                 renderPass.drawIndexed(execInfo.indexCount(), 1, execInfo.firstIndex(), execInfo.baseVertex(), 0);

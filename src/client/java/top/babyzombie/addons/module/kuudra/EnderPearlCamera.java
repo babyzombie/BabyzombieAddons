@@ -95,8 +95,8 @@ public final class EnderPearlCamera {
         int feedHeight = mc.getWindow().getHeight();
         if (feedTarget == null || feedTarget.width != feedWidth || feedTarget.height != feedHeight) {
             if (feedTarget != null) feedTarget.destroyBuffers();
-            feedTarget = new TextureTarget("bza_pearl_feed", feedWidth, feedHeight, true,
-                    com.mojang.blaze3d.GpuFormat.RGBA8_UNORM);
+            feedTarget = top.babyzombie.addons.util.render.RenderTargets.colorWithDepth(
+                    "bza_pearl_feed", feedWidth, feedHeight);
         }
 
         // 相机参数:跟随珍珠时锚点 = 珍珠实时位置,朝向由珍珠速度接管;否则特写预测落点(朝向按配置)

@@ -8,7 +8,18 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 @Mixin(RenderSystem.class)
 public interface RenderSystemAccessor {
 
-    /// 全局 DynamicUniforms 实例(第二相机捕获期间临时替换为独立实例用)
+    /// 全局 DynamicUniforms 实例（第二相机捕获期间临时替换为独立实例用）
+    //? if >=26.3 {
+    /*@Accessor("dynamicGpuData")
+    static DynamicUniforms getDynamicUniforms() {
+        throw new AssertionError();
+    }
+
+    @Accessor("dynamicGpuData")
+    static void setDynamicUniforms(DynamicUniforms value) {
+        throw new AssertionError();
+    }
+    *///?} else {
     @Accessor("dynamicUniforms")
     static DynamicUniforms getDynamicUniforms() {
         throw new AssertionError();
@@ -18,4 +29,5 @@ public interface RenderSystemAccessor {
     static void setDynamicUniforms(DynamicUniforms dynamicUniforms) {
         throw new AssertionError();
     }
+    //?}
 }

@@ -87,7 +87,8 @@ public final class SafariCapsuleCamera {
         int feedHeight = mc.getWindow().getHeight();
         if (feedTarget == null || feedTarget.width != feedWidth || feedTarget.height != feedHeight) {
             if (feedTarget != null) feedTarget.destroyBuffers();
-            feedTarget = new TextureTarget("bza_safari_capsule_feed", feedWidth, feedHeight, true, GpuFormat.RGBA8_UNORM);
+            feedTarget = top.babyzombie.addons.util.render.RenderTargets.colorWithDepth(
+                    "bza_safari_capsule_feed", feedWidth, feedHeight);
         }
         // 相机朝向按配置(yawMode),俯视配置的 pitch
         var yawMode = cfg.yawMode == null ? CameraYawMode.FIXED : cfg.yawMode;

@@ -28,8 +28,12 @@ public class ExtractVisibleEntitiesMixin {
         if (player == null) return;
         Vec3 camPos = camera.position();
         LevelExtractor self = (LevelExtractor) (Object) this;
-        if (!self.isEntityVisible(player, frustum, camPos.x, camPos.y, camPos.z)) return;
         float partialTick = deltaTracker.getGameTimeDeltaPartialTick(true);
+        //? if >=26.3 {
+        /*if (!self.isEntityVisible(player, frustum, camPos.x, camPos.y, camPos.z, partialTick, 0L)) return;
+        *///?} else {
+        if (!self.isEntityVisible(player, frustum, camPos.x, camPos.y, camPos.z)) return;
+        //?}
         output.entityRenderStates.add(((LevelExtractorInvoker) self).invokeExtractEntity(player, partialTick));
     }
 }

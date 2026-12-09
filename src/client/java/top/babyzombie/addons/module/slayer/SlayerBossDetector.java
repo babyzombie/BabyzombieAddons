@@ -63,11 +63,15 @@ public final class SlayerBossDetector {
     static boolean spiderPhase2 = false;
 
     // ---- boss 归属判定 ----
-    // 0.27.2 把 "Spawned by: <玩家>" 那行铭牌换成了通用的 "SLAYER BOSS",boss 头顶
-    // 再也读不到召唤者,所以改用召唤时序判定:侧边栏切成 "Slay the boss!" 时服务端
-    // 已经生成 boss,而实体本身要再过几秒才到客户端 —— 这个窗口里第一个出现、且带
-    // 对应 boss 名字铭牌的实体就是我们的。
+    // 0.27.2 一度把 "Spawned by: <玩家>" 那行换成通用的 "SLAYER BOSS",看不到召唤者;
+    // 之后的版本又把归属写回来了,格式变成 "<玩家>'s SLAYER BOSS" —— 这是最可靠的归属
+    // 信息,优先用它锁 boss。
+    // 万一以后这行又被改掉,退回召唤时序:侧边栏切成 "Slay the boss!" 时服务端已经生成
+    // boss,实体要再过几秒才到客户端,这个窗口里第一个出现的带名字猎手 boss 就是我们的;
+    // 最后还有"玩家主动命中"兜底(见 onAttackEntity)。
     private static final Map<Integer, Long> bossSpawns = new LinkedHashMap<>();
+    /** 归属铭牌上的固定词,整行形如 "xxx's SLAYER BOSS" */
+    private static final String OWN_BOSS_MARKER = "SLAYER BOSS";
     /** 侧边栏翻转后多久内新生成的 boss 算我们的 */
     private static final long CLAIM_WINDOW_MS = 6000;
     /** 容忍实体包比侧边栏更新包先到 */
@@ -179,11 +183,25 @@ public final class SlayerBossDetector {
             bossPhaseSince = ServerTick.getTime();
         }
         if (bossEntity != null && !isTrackedBossValid(bossEntity, def, bossName)) bossEntity = null;
+
+        // 归属铭牌("<我>'s SLAYER BOSS")是权威信息:场上有就按它锁 boss —— 当前锁的
+        // 那只头上没有我方归属行,说明锁错了(比如抢在自家 boss 生成前认领了别人的),
+        // 直接改锁到真正带归属行的那只。
+        ArmorStand bossStand = bossEntity != null ? findOwnBossStand(level, bossEntity) : null;
+        if (bossStand == null) {
+            Entity ownBoss = findBossWithOwnTag(level, def, bossName);
+            if (ownBoss != null) {
+                bossEntity = ownBoss;
+                bossStand = findOwnBossStand(level, ownBoss);
+            }
+        }
+
+        // 没有归属铭牌(还没同步,或官方又把归属去掉了)才退回生成时序认领
         if (bossEntity == null) claimBoss(level, def, bossName);
         if (bossEntity == null) { renderStr = ""; return; }
 
-        // 铭牌堆(名字 + 血量 + 状态)就叠在 boss 身上,作为后续搜索的锚点。
-        ArmorStand bossStand = findBossStand(level, bossEntity, def, bossName);
+        // 铭牌堆(归属 + 名字/血量 + 计时)叠在 boss 身上;归属行不在时退回按 boss 名字找。
+        if (bossStand == null) bossStand = findBossStand(level, bossEntity, def, bossName);
         if (bossStand == null) return;
 
         // 找锚点附近的铭牌,用来取血量和计时
@@ -316,11 +334,57 @@ public final class SlayerBossDetector {
         return !spiderPhase2 || ChatUtils.stripColor(e.getName().getString()).contains("Dinnerbone");
     }
 
-    /** 候选判定:实体类型对得上,且身上挂着带 boss 名字的铭牌 */
+    /** 候选判定:实体类型对得上,且身上挂着带 boss 名字的铭牌(或我方归属铭牌) */
     private static boolean isOwnBoss(ClientLevel level, Entity e, BossDef def, String bossName) {
         return e != null
                 && isTrackedBossValid(e, def, bossName)
-                && findBossStand(level, e, def, bossName) != null;
+                && (findBossStand(level, e, def, bossName) != null || findOwnBossStand(level, e) != null);
+    }
+
+    /** 玩家自己的游戏名,取不到时返回空串 */
+    private static String ownPlayerName() {
+        var player = Minecraft.getInstance().player;
+        return player != null ? player.getName().getString() : "";
+    }
+
+    /**
+     * 这行铭牌是不是 "&lt;我&gt;'s SLAYER BOSS"。
+     * <p>名字后面必须紧跟撇号才算:否则玩家 "zocken" 会把 "zocken2's" 认成自己的。
+     */
+    private static boolean isOwnBossTag(String plain, String playerName) {
+        if (playerName.isEmpty() || !plain.contains(OWN_BOSS_MARKER)) return false;
+        for (int i = plain.indexOf(playerName); i >= 0; i = plain.indexOf(playerName, i + 1)) {
+            int end = i + playerName.length();
+            if (end >= plain.length()) continue;
+            char next = plain.charAt(end);
+            if (next == '\'' || next == '’') return true;
+        }
+        return false;
+    }
+
+    /** 叠在这个实体头上的 "<我>'s SLAYER BOSS" 铭牌 */
+    private static ArmorStand findOwnBossStand(ClientLevel level, Entity boss) {
+        String playerName = ownPlayerName();
+        if (playerName.isEmpty()) return null;
+        for (Entity e : level.entitiesForRendering()) {
+            if (!(e instanceof ArmorStand as)) continue;
+            if (Math.abs(as.getX() - boss.getX()) > 2 || Math.abs(as.getZ() - boss.getZ()) > 2) continue;
+            // 归属行在血量行上面,留足余量
+            if (as.getY() < boss.getY() - 1 || as.getY() > boss.getY() + 8) continue;
+
+            String plain = ChatUtils.stripColor(ChatUtils.toLegacyString(as.getName()));
+            if (isOwnBossTag(plain, playerName)) return as;
+        }
+        return null;
+    }
+
+    /** 头上挂着 "<我>'s SLAYER BOSS" 的那只 boss —— 归属最可靠的来源 */
+    private static Entity findBossWithOwnTag(ClientLevel level, BossDef def, String bossName) {
+        for (Entity e : level.entitiesForRendering()) {
+            if (!isTrackedBossValid(e, def, bossName)) continue;
+            if (findOwnBossStand(level, e) != null) return e;
+        }
+        return null;
     }
 
     /** 实体正上方那块带 boss 名字和血量的铭牌 */
@@ -357,15 +421,30 @@ public final class SlayerBossDetector {
     /**
      * T5 的备选显示名。
      * <p>Rev T5 一阶段起就叫 Atoned Horror;蜘蛛 T5 一阶段还是 Tarantula Broodfather
-     * (与 T1-T4 同名),只有二阶段换成 Conjoined Brood。
+     * (与 T1-T4 同名),只有二阶段换成 Conjoined Brood;狼 T5(0.28 新增)叫
+     * Packmaster Soul。
      */
     private static String t5AltName(String bossName, String tier) {
         if (!"V".equals(tier)) return null;
         return switch (bossName) {
             case "Revenant Horror" -> "Atoned Horror";
             case "Tarantula Broodfather" -> "Conjoined Brood";
+            case "Sven Packmaster" -> "Packmaster Soul";
             default -> null;
         };
+    }
+
+    /**
+     * HUD 上显示的 boss 名。
+     * <p>T5 的实体名和任务条目不一样(Rev = Atoned Horror,狼 = Packmaster Soul),
+     * 蜘蛛 T5 一阶段仍是 Tarantula Broodfather,只有二阶段才换 Conjoined Brood。
+     */
+    private static String displayBossName() {
+        if ("Tarantula Broodfather".equals(slayerType) && !spiderPhase2) return "Tarantula Broodfather";
+        String t5 = t5AltName(slayerType, bossTier);
+        if (t5 != null) return t5;
+        BossDef def = BOSS_DEFS.get(slayerType);
+        return def != null ? def.name : slayerType;
     }
 
     // ---- 火焰猎手分身追踪 ----
@@ -447,7 +526,7 @@ public final class SlayerBossDetector {
             }
         }
 
-        renderStr = "§eInferno Demonlord " + (hp.contains(" ") ? hp.split(" ")[hp.split(" ").length - 1] : hp)
+        renderStr = "§e" + displayBossName() + " " + (hp.contains(" ") ? hp.split(" ")[hp.split(" ").length - 1] : hp)
                 + '\n' + String.join(" ", bossStatus) + String.join(" ", infernoMobsStr);
     }
 
@@ -533,21 +612,21 @@ public final class SlayerBossDetector {
             case "Revenant Horror" -> {
                 if (cfg.slayerBossInfo.zombieSlayerInfo == ModConfig.SlayerBossInfoMode.OFF) { renderStr = ""; return; }
                 String status = extractBossStatus();
-                renderStr = "§bRevenant Horror " + hp
+                renderStr = "§b" + displayBossName() + " " + hp
                         + (cfg.slayerBossInfo.zombieSlayerInfo == ModConfig.SlayerBossInfoMode.FULL && !status.isEmpty()
                         ? '\n' + status : "");
             }
             case "Tarantula Broodfather" -> {
                 if (cfg.slayerBossInfo.spiderSlayerInfo == ModConfig.SlayerBossInfoMode.OFF) { renderStr = ""; return; }
                 String status = extractBossStatus();
-                renderStr = "§4Tarantula Broodfather " + hp
+                renderStr = "§4" + displayBossName() + " " + hp
                         + (cfg.slayerBossInfo.spiderSlayerInfo == ModConfig.SlayerBossInfoMode.FULL && !status.isEmpty()
                         ? '\n' + status : "");
             }
             case "Sven Packmaster" -> {
                 if (cfg.slayerBossInfo.wolfSlayerInfo == ModConfig.SlayerBossInfoMode.OFF) { renderStr = ""; return; }
                 String status = extractBossStatus();
-                renderStr = "§fSven Packmaster " + hp
+                renderStr = "§f" + displayBossName() + " " + hp
                         + (cfg.slayerBossInfo.wolfSlayerInfo == ModConfig.SlayerBossInfoMode.FULL && !status.isEmpty()
                         ? '\n' + status : "");
             }
@@ -556,7 +635,7 @@ public final class SlayerBossDetector {
                 String hitInfo = (hpTag != null && hpTag.contains("Hit"))
                         ? "\n§fHit Phase: " + ChatUtils.stripColor(hpTag).replaceAll("[^0-9]", "") + " Hits"
                         : "";
-                renderStr = "§5Voidgloom Seraph " + hp + hitInfo;
+                renderStr = "§5" + displayBossName() + " " + hp + hitInfo;
                 if (cfg.slayerBossInfo.endermanSlayerInfo == ModConfig.SlayerBossInfoMode.FULL) {
                     if (voidgloom.lazer > 0) {
                         long rem = voidgloom.lazer - ServerTick.getTime();
@@ -580,7 +659,7 @@ public final class SlayerBossDetector {
                     bossStatus.add(NEXT_BLAZE_ATTUNED.getOrDefault(
                             ChatUtils.stripColor(parts[0]), ""));
                 }
-                renderStr = "§bInferno Demonlord " + (hp.contains(" ") ? hp.split(" ")[hp.split(" ").length - 1] : hp)
+                renderStr = "§b" + displayBossName() + " " + (hp.contains(" ") ? hp.split(" ")[hp.split(" ").length - 1] : hp)
                         + (cfg.slayerBossInfo.blazeSlayerInfo == ModConfig.SlayerBossInfoMode.FULL && parts.length > 1
                         ? '\n' + String.join(" ", bossStatus) : "");
             }
@@ -610,7 +689,7 @@ public final class SlayerBossDetector {
                 } else if (hp.contains(" ")) {
                     hpDisplay = hp.split(" ")[hp.split(" ").length - 1];
                 }
-                renderStr = "§4Bloodfiend " + hpDisplay
+                renderStr = "§4" + displayBossName() + " " + hpDisplay
                         + (cfg.slayerBossInfo.vampireSlayerInfo == ModConfig.SlayerBossInfoMode.FULL
                         ? '\n' + vampireStatus.toString().stripTrailing() : "");
             }

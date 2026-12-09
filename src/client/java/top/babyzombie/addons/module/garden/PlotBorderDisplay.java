@@ -47,7 +47,21 @@ public final class PlotBorderDisplay {
             borderState.alpha = color.getAlpha() / 255.0;
             borderState.tint = color.getRGB();
 
+            //? if >=26.3 {
+            /*var mc = Minecraft.getInstance();
+            var mainTarget = mc.gameRenderer.mainRenderTarget();
+            var colorView = mainTarget.getColorTextureView();
+            if (colorView == null) return;
+            borderRenderer.prepare(borderState, camera, renderDist, 256.0);
+            try (var pass = com.mojang.blaze3d.systems.RenderSystem.getDevice().createCommandEncoder()
+                    .createRenderPass(() -> "bza plot border", colorView, java.util.Optional.empty(),
+                            mainTarget.useDepth ? mainTarget.getDepthTextureView() : null,
+                            java.util.OptionalDouble.empty())) {
+                borderRenderer.render(borderState, pass, camera, 256.0);
+            }
+            *///?} else {
             borderRenderer.render(borderState, camera, renderDist, 256.0);
+            //?}
         });
     }
 }

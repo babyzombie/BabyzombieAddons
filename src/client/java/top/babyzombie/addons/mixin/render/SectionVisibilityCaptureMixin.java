@@ -15,10 +15,19 @@ import top.babyzombie.addons.util.render.SecondCameraRenderer;
 @Mixin(LevelRenderer.class)
 public class SectionVisibilityCaptureMixin {
 
+    //? if >=26.3 {
+    /*@Inject(method = "isSectionCompiledAndVisible", at = @At("HEAD"), cancellable = true)
+    private void babyzombieaddons$captureVisible(BlockPos blockPos, long l, CallbackInfoReturnable<Boolean> cir) {
+        if (SecondCameraRenderer.capturing) {
+            cir.setReturnValue(true);
+        }
+    }
+    *///?} else {
     @Inject(method = "isSectionCompiledAndVisible", at = @At("HEAD"), cancellable = true)
     private void babyzombieaddons$captureVisible(BlockPos blockPos, CallbackInfoReturnable<Boolean> cir) {
         if (SecondCameraRenderer.capturing) {
             cir.setReturnValue(true);
         }
     }
+    //?}
 }

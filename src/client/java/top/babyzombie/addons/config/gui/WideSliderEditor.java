@@ -143,8 +143,10 @@ public class WideSliderEditor extends ComponentEditor {
         @Override
         public boolean mouseEvent(@NotNull MouseEvent event, @NotNull GuiImmediateContext ctx) {
             int sliderW = ctx.getWidth() - GAP - TEXT_W;
-            if (!ctx.getRenderContext().isMouseButtonDown(0)) clicked = false;
-            if (event instanceof MouseEvent.Click c && c.getMouseState() && c.getMouseButton() == 0) {
+            if (!ctx.getRenderContext().isMouseButtonDown(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT))
+                clicked = false;
+            if (event instanceof MouseEvent.Click c && c.getMouseState()
+                    && c.getMouseButton() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) {
                 if (ctx.getMouseX() >= 0 && ctx.getMouseX() < sliderW
                         && ctx.getMouseY() >= 0 && ctx.getMouseY() < ctx.getHeight()) {
                     clicked = true;

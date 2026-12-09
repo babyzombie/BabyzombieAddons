@@ -79,7 +79,11 @@ public final class BeamRenderer {
 
         // Rotation like vanilla
         matrices.pushPose();
+        //? if >=26.3 {
+        /*matrices.rotate(Axis.YP.rotationDegrees(animTime * 2.25f - 45.0f));
+        *///?} else {
         matrices.mulPose(Axis.YP.rotationDegrees(animTime * 2.25f - 45.0f));
+        //?}
         renderBeamSection(animTime, height, halfWidth, packedColor, matrices.last());
         matrices.popPose();
 
@@ -162,7 +166,11 @@ public final class BeamRenderer {
                 renderPass.setPipeline(pipeline);
                 RenderSystem.bindDefaultUniforms(renderPass);
                 renderPass.setUniform("DynamicTransforms", dynamicTransforms);
+                //? if >=26.3 {
+                /*renderPass.setUniform("Sampler0", texView, texSampler);
+                *///?} else {
                 renderPass.bindTexture("Sampler0", texView, texSampler);
+                //?}
                 renderPass.setVertexBuffer(0, vertices.slice());
                 renderPass.setIndexBuffer(indices, indexType);
                 renderPass.drawIndexed(drawParams.indexCount(), 1, 0, 0, 0);

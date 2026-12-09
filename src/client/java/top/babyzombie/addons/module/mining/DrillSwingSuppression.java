@@ -3,8 +3,9 @@ package top.babyzombie.addons.module.mining;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import top.babyzombie.addons.config.ModConfigManager;
-import top.babyzombie.addons.util.tracker.HypixelLocationTracker;
 import top.babyzombie.addons.util.ItemUtils;
+import top.babyzombie.addons.util.SwingUtil;
+import top.babyzombie.addons.util.tracker.HypixelLocationTracker;
 
 public final class DrillSwingSuppression {
     private DrillSwingSuppression() {}
@@ -20,10 +21,7 @@ public final class DrillSwingSuppression {
             if (id == null || (!id.contains("DRILL") && !id.contains("GAUNTLET") && !id.contains("PICKAXE")))
                 return;
 
-            player.swingTime = 0;
-            player.swinging = false;
-            player.attackAnim = 0f;
-            player.oAttackAnim = 0f;
+            SwingUtil.suppressSwing(player);
         });
     }
 }

@@ -8,6 +8,7 @@ import top.babyzombie.addons.config.ModConfigManager;
 import top.babyzombie.addons.event.PlaySoundEvents;
 import top.babyzombie.addons.util.tracker.HypixelLocationTracker;
 import top.babyzombie.addons.util.ServerTick;
+import top.babyzombie.addons.util.SwingUtil;
 
 public final class PowderMiningSounds {
     private static long blockBreakTimer;
@@ -18,7 +19,7 @@ public final class PowderMiningSounds {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (!ModConfigManager.get().mining.crystalHollows.powderMiningSounds) return;
             if (!isInCrystalHollows()) return;
-            if (client.player != null && client.player.swinging) {
+            if (client.player != null && SwingUtil.isSwinging(client.player)) {
                 blockBreakTimer = ServerTick.getTime() + 5000;
             }
         });

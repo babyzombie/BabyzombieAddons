@@ -7,10 +7,12 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.world.item.ItemStack;
 import com.mojang.blaze3d.platform.InputConstants;
+//? if <26.3 {
 import org.lwjgl.glfw.GLFW;
 import org.lwjgl.glfw.GLFWCharCallbackI;
 import org.lwjgl.glfw.GLFWMouseButtonCallbackI;
 import org.lwjgl.glfw.GLFWScrollCallbackI;
+//?}
 import top.babyzombie.addons.mixin.chat.ChatScreenAccessor;
 import top.babyzombie.addons.config.ModConfigManager;
 import top.babyzombie.addons.util.ItemUtils;
@@ -22,13 +24,27 @@ public final class ContainerChatHelper {
 
     static ChatScreen overlay;
     static Screen host;
+    static boolean inputFocused;
+
+    //? if <26.3 {
     private static GLFWCharCallbackI previousCharCallback;
     private static GLFWScrollCallbackI previousScrollCallback;
     private static GLFWMouseButtonCallbackI previousMouseButtonCallback;
-    static boolean inputFocused;
+    //?}
 
     public static boolean isActive() { return overlay != null; }
     public static boolean isInputFocused() { return inputFocused; }
+
+    /**
+     * 26.3：键盘/输入法产生的字符交给 overlay 的聊天输入框。
+     *
+     * @return 是否已消费（消费后调用方应取消原版分发）
+     */
+    public static boolean handleCharTyped(CharacterEvent event) {
+        if (!inputFocused || overlay == null) return false;
+        overlay.charTyped(event);
+        return true;
+    }
     public static ChatScreen getOverlay() { return overlay; }
 
     /**
@@ -46,7 +62,7 @@ public final class ContainerChatHelper {
      * 把物品分享文本插进聊天栏，并把焦点交回聊天输入框（分享完的下一步是继续编辑 / 发送）。
      * <p>两条分享路径的这次点击都被上层抢先消费掉，谁都不会替我们聚焦：
      * 容器物品走 {@code AbstractContainerScreen.mouseClicked}，其 HEAD 注入按「点没点聊天框」
-     * 把焦点设成了 false；REI/RRV 物品在 GLFW 回调就被拦下，根本不进 mouseClicked /
+     * 把焦点设成了 false；REI/RRV 物品在系统输入层就被拦下，根本不进 mouseClicked /
      * afterMouseAction。所以插入文本后必须在这里补一次聚焦，
      * 否则焦点留在背包 / REI 页面上，接着打字没反应。
      */
@@ -87,13 +103,19 @@ public final class ContainerChatHelper {
 
     public static void activate(Screen screen, ChatScreen chatScreen) {
         // 已激活时直接忽略：点击聊天消息时 vanilla 会 setScreen(ChatScreen) 想重设主屏幕，
-        // 重复 activate 会再次 init() 重建输入框（丢输入）并重复安装 GLFW 回调（回调链自指/断链）
+        // 重复 activate 会再次 init() 重建输入框（丢输入）并重复安装输入回调（回调链自指/断链）
         if (overlay != null) return;
         host = screen;
         overlay = chatScreen;
         inputFocused = true;
         overlay.init(screen.width, screen.height);
 
+        // 26.3 走 SDL：不向 MC 申请文本输入焦点就不会有 TEXT_INPUT 事件，聊天栏打不进字
+        //? if >=26.3 {
+        /*Minecraft.getInstance().onTextInputFocusChange(chatScreen, true);
+        *///?}
+
+        //? if <26.3 {
         long window = Minecraft.getInstance().getWindow().handle();
         previousCharCallback = GLFW.glfwSetCharCallback(window, (w, codepoint) -> {
             if (inputFocused) {
@@ -128,10 +150,15 @@ public final class ContainerChatHelper {
                 previousMouseButtonCallback.invoke(w, button, action, mods);
             }
         });
+        //?}
     }
 
     public static void deactivate() {
         if (overlay != null) {
+            //? if >=26.3 {
+            /*Minecraft.getInstance().onTextInputFocusChange(overlay, false);
+            *///?}
+            //? if <26.3 {
             long window = Minecraft.getInstance().getWindow().handle();
             var cb = GLFW.glfwSetCharCallback(window, previousCharCallback);
             var scb = GLFW.glfwSetScrollCallback(window, previousScrollCallback);
@@ -142,6 +169,7 @@ public final class ContainerChatHelper {
             previousCharCallback = null;
             previousScrollCallback = null;
             previousMouseButtonCallback = null;
+            //?}
 
             overlay.removed();
             overlay = null;
@@ -149,4 +177,46 @@ public final class ContainerChatHelper {
             inputFocused = false;
         }
     }
+
+    //? if >=26.3 {
+    /*// SDL 事件入口（由 WindowSdlEventMixin 在 Window.handleEvent 头部调用）。
+    // 返回 true 表示事件已被聊天层消费，mixin 会取消原版处理，
+    // 等价于 26.2 下「回调链里不再调用上一个回调」的行为。
+    public static boolean onSdlEvent(org.lwjgl.sdl.SDL_Event event) {
+        if (overlay == null) return false;
+        int type = event.type();
+        if (type == org.lwjgl.sdl.SDLEvents.SDL_EVENT_TEXT_INPUT) {
+            if (!inputFocused) return false;
+            String text = event.text().textString();
+            for (int i = 0; i < text.length(); ) {
+                int codepoint = text.codePointAt(i);
+                overlay.charTyped(new CharacterEvent(codepoint));
+                i += Character.charCount(codepoint);
+            }
+            return true;
+        }
+        if (type == org.lwjgl.sdl.SDLEvents.SDL_EVENT_MOUSE_WHEEL) {
+            var wheel = event.wheel();
+            double scale = Minecraft.getInstance().getWindow().getGuiScale();
+            double mx = Minecraft.getInstance().mouseHandler.xpos() / scale;
+            double my = Minecraft.getInstance().mouseHandler.ypos() / scale;
+            overlay.mouseScrolled(mx, my, wheel.x(), wheel.y());
+            return true;
+        }
+        if (type == org.lwjgl.sdl.SDLEvents.SDL_EVENT_MOUSE_BUTTON_DOWN) {
+            var button = event.button();
+            boolean alt = InputConstants.isKeyDown(InputConstants.KEY_LALT)
+                    || InputConstants.isKeyDown(InputConstants.KEY_RALT);
+            if (button.button() == InputConstants.MOUSE_BUTTON_LEFT && alt) {
+                ItemStack hovered = ReiHelper.getHoveredEntryStack();
+                if (hovered == null) hovered = RrvHelper.getHoveredEntryStack();
+                if (hovered != null) {
+                    insertShareText(hovered);
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+    *///?}
 }

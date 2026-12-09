@@ -12,10 +12,21 @@ import top.babyzombie.addons.event.EntityRenderEvents;
 @Mixin(EntityRenderDispatcher.class)
 public class EntityRenderMixin {
 
-    @Inject(method = "shouldRender", at = @At("HEAD"), cancellable = true)
-    private <E extends Entity> void onRender(E entity, Frustum frustum, double d, double e, double f, CallbackInfoReturnable<Boolean> cir) {
+    //? if >=26.3 {
+    /*@Inject(method = "shouldRender", at = @At("HEAD"), cancellable = true)
+    private <E extends Entity> void onRender(E entity, Frustum frustum, double d, double e, double f, float g,
+                                             CallbackInfoReturnable<Boolean> cir) {
         if (EntityRenderEvents.BEFORE_RENDER.invoker().beforeRender(entity)) {
             cir.cancel();
         }
     }
+    *///?} else {
+    @Inject(method = "shouldRender", at = @At("HEAD"), cancellable = true)
+    private <E extends Entity> void onRender(E entity, Frustum frustum, double d, double e, double f,
+                                             CallbackInfoReturnable<Boolean> cir) {
+        if (EntityRenderEvents.BEFORE_RENDER.invoker().beforeRender(entity)) {
+            cir.cancel();
+        }
+    }
+    //?}
 }

@@ -6,6 +6,7 @@ import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.AddressMode;
+import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.textures.GpuSampler;
 import net.minecraft.client.CameraType;
@@ -91,22 +92,45 @@ public final class SecondCameraRenderer {
     /// 不污染主画面共享的 entityOutlineTarget(主画面 doEntityOutline 会全屏 blit 它)。
     private static @Nullable TextureTarget secondOutlineTarget;
 
-    /// outline 节点绘制前调用:PreparedRenderType 的输出是它自己的 outputTarget
-    /// (构造时缓存的引用,替换字段无效),drawFromBuffer 里 outputColorTextureOverride
-    /// 优先于 outputTarget;第二遍渲染时把 outline 导向子相机 outline target。
+    /// 当前捕获帧的子相机场景目标（outline pass 借它的深度做遮挡判定）
+    private static @Nullable RenderTarget captureSceneTarget;
+
+    /// 子相机场景深度视图；不在捕获中返回 null
+    public static @Nullable GpuTextureView captureDepthView() {
+        return captureSceneTarget != null ? captureSceneTarget.getDepthTextureView() : null;
+    }
+
+    /// outline 节点绘制前调用。26.2 通过 outputColorTextureOverride 把 outline 导向子相机
+    /// outline target；26.3 移除了该覆盖机制，暂时不重定向（发光合成待重新接入）。
     public static void beginOutlineOverride() {
+        //? if <26.3 {
         if (secondOutlineTarget == null) return;
         RenderSystem.outputColorTextureOverride = secondOutlineTarget.getColorTextureView();
-        // 深度不 override:深度测试发光节点(OUTLINE_CULL/NO_CULL 管线)的深度附件
-        // 由 PreparedRenderTypeMixin 替换成 glow 深度纹理(场景深度拷贝);
-        // 若设 depth override,drawFromBuffer 里 override 优先,深度测试发光失效
-        // (深度开/关无差异)。原版 outline 节点用 secondOutlineTarget 自身深度。
         RenderSystem.outputDepthTextureOverride = null;
+        
+        //?}
     }
 
     public static void endOutlineOverride() {
+        //? if <26.3 {
         RenderSystem.outputColorTextureOverride = null;
         RenderSystem.outputDepthTextureOverride = null;
+        
+        //?}
+    }
+
+    /// 清空子相机 outline 目标（颜色 + 深度）。深度清 0.0 与
+    /// {@code GlowOutlinePassMixin} 捕获分支保持一致（深度测试管线是 GREATER_THAN_OR_EQUAL）。
+    private static void clearSecondOutlineTarget() {        if (secondOutlineTarget == null) return;
+        var encoder = RenderSystem.getDevice().createCommandEncoder();
+        try (var ignored = encoder.createRenderPass(
+                () -> "bza_second_outline_clear",
+                secondOutlineTarget.getColorTextureView(),
+                java.util.Optional.of(new org.joml.Vector4f(0f, 0f, 0f, 0f)),
+                secondOutlineTarget.getDepthTextureView(),
+                java.util.OptionalDouble.of(0.0))) {
+            // 只为清屏
+        }
     }
 
     /// 第二相机捕获参数
@@ -178,6 +202,9 @@ public final class SecondCameraRenderer {
         var optionsState = gameRenderer.gameRenderState().optionsRenderState;
         CameraType oldCameraType = optionsState.cameraType;
         capturing = true;
+        // 子相机场景目标(颜色+深度):outline pass 的深度附件要用它的深度,
+        // 这样第二相机里的深度测试描边才会被子相机视角的墙正确遮挡
+        captureSceneTarget = params.target;
         // 保存主画面投影矩阵:第二遍 renderLevel 会覆盖共享投影 buffer 的内容,
         // 结束需写回主投影,否则主画面后续渲染(GUI 等)用第二相机投影错乱
         var savedProjection = new Matrix4f(gameRenderer.gameRenderState().levelRenderState.cameraRenderState.projectionMatrix);
@@ -250,6 +277,9 @@ public final class SecondCameraRenderer {
                     params.target.height,
                     grs.optionsRenderState.glintStrength,
                     mc.level.getGameTime(),
+                    //? if >=26.3
+                    //1.0F,
+                    //? if <26.3
                     DeltaTracker.ONE,
                     grs.optionsRenderState.menuBackgroundBlurriness,
                     camState.pos,
@@ -286,13 +316,19 @@ public final class SecondCameraRenderer {
                     || secondOutlineTarget.width != params.target.width
                     || secondOutlineTarget.height != params.target.height) {
                 if (secondOutlineTarget != null) secondOutlineTarget.destroyBuffers();
-                secondOutlineTarget = new TextureTarget(
-                        "bza_second_outline", params.target.width, params.target.height, true,
-                        GpuFormat.RGBA8_UNORM);
+                secondOutlineTarget = RenderTargets.colorWithDepth(
+                        "bza_second_outline", params.target.width, params.target.height);
             }
             lrAccessor2.setEntityOutlineTarget(secondOutlineTarget);
+            // 每次捕获前清空 outline 目标:若这一帧没有任何发光实体,executeOutline 不会执行,
+            // 残留的上一轮轮廓会被 blitAndBlendToTexture 合成进子相机画面
+            clearSecondOutlineTarget();
             try {
-                gameRenderer.renderLevel(DeltaTracker.ONE);
+            //? if >=26.3 {
+            /*gameRenderer.renderLevel();
+            *///?} else {
+            gameRenderer.renderLevel(DeltaTracker.ONE);
+            //?}
                 // 手动把第二遍 outline(含 sobel 描边后处理的结果)合成进子相机画面:
                 // 原版 outline chain 的合成 pass 在第二遍 frame 不输出到 main,
                 // 直接 blit 子相机 outline target 到 feedTarget 等效且可靠
@@ -364,12 +400,15 @@ public final class SecondCameraRenderer {
             // 后续渲染(天空/地形/实体/GUI)全部输出到子相机 outline target(抽搐/闪烁);
             // 其他 mod 的发光(自定义深度附件)在第二相机画面尺寸不匹配也会抛异常,
             // 统一在这里恢复,主画面不再被污染
+            //? if <26.3 {
             RenderSystem.outputColorTextureOverride = null;
             RenderSystem.outputDepthTextureOverride = null;
+            //?}
             // 恢复矩阵栈:第二遍渲染异常打断 push/pop 配对时,共享矩阵栈残留,
             // 主画面天空渲染(SkyRenderer.renderSun)pushMatrix 会栈满崩端;
             // 渲染流程每帧 push/pop 配对,栈底为 identity,clear 后等效
             RenderSystem.getModelViewStack().clear();
+            captureSceneTarget = null;
             capturing = false;
         }
     }

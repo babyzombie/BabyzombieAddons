@@ -238,8 +238,13 @@ public final class HudEditScreen extends Screen {
     /** 实时查询左右 Shift 是否按下(事件携带的 modifiers 是按下时刻的快照,拖拽中途会失真)。 */
     private boolean shiftHeld() {
         var win = minecraft.getWindow();
+        //? if >=26.3 {
+        /*return InputConstants.isKeyDown(InputConstants.KEY_LSHIFT)
+                || InputConstants.isKeyDown(InputConstants.KEY_RSHIFT);
+        *///?} else {
         return InputConstants.isKeyDown(win, InputConstants.KEY_LSHIFT)
                 || InputConstants.isKeyDown(win, InputConstants.KEY_RSHIFT);
+        //?}
     }
 
     /**

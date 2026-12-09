@@ -2,6 +2,7 @@ package top.babyzombie.addons.mixin.window;
 
 import com.mojang.blaze3d.platform.Window;
 import net.minecraft.client.Minecraft;
+//? if <26.3
 import org.lwjgl.glfw.GLFW;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -13,10 +14,9 @@ import top.babyzombie.addons.module.misc.ExitConfirmScreen;
 /**
  * 窗口关闭二次确认。
  * <p>
- * 所有窗口关闭请求（点 × / Alt+F4 / 系统菜单，包括左上角图标）都汇聚到
- * 注册在 Window 上的 GLFW 关闭回调。这里接管 setWindowCloseCallback 的
- * 注册，把回调换成我们的处理：开关开启时取消关闭、改弹确认界面；
- * 关闭时执行原回调（保持原行为）。
+ * 所有窗口关闭请求（点 × / Alt+F4 / 系统菜单）都走 Window 的 closeCallback。
+ * 这里接管 {@code setWindowCloseCallback} 的注册：开关打开时改为弹确认界面并取消关闭，
+ * 关闭时执行原回调。
  */
 @Mixin(Window.class)
 public abstract class WindowCloseConfirmMixin {
@@ -24,6 +24,17 @@ public abstract class WindowCloseConfirmMixin {
     @Inject(method = "setWindowCloseCallback", at = @At("HEAD"), cancellable = true)
     private void babyzombieAddons$ownWindowCloseCallback(Runnable task, CallbackInfo ci) {
         ci.cancel();
+
+        //? if >=26.3 {
+        /*Window self = (Window) (Object) this;
+        ((WindowCloseAccessor) (Object) self).bza$setCloseCallback(() -> {
+            if (ModConfigManager.get().general.pauseScreen.confirmWindowClose) {
+                ExitConfirmScreen.onWindowClose(Minecraft.getInstance(), 0L);
+            } else if (task != null) {
+                task.run();
+            }
+        });
+        *///?} else {
         long handle = ((Window) (Object) this).handle();
         GLFW.glfwSetWindowCloseCallback(handle, id -> {
             if (ModConfigManager.get().general.pauseScreen.confirmWindowClose) {
@@ -32,5 +43,6 @@ public abstract class WindowCloseConfirmMixin {
                 task.run();
             }
         });
+        //?}
     }
 }

@@ -109,7 +109,7 @@
     "screen.DisconnectConfirmMixin",
     "window.FramerateLimitTrackerAccessor",
     "window.FramerateLimitTrackerMixin",
-    "window.WindowCloseConfirmMixin"
+    "window.WindowCloseConfirmMixin"${extra_mixins}
   ],
   "injectors": {
     "defaultRequire": 1

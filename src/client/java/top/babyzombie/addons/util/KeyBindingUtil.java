@@ -18,8 +18,11 @@ public final class KeyBindingUtil {
     private KeyBindingUtil() {}
 
     public static KeyMapping register(String translationKey, int defaultKey) {
+        // defaultKey 是当前版本 InputConstants 常量（26.3 已是 scancode），不能再做旧码转换；
+        // 负数（-1）在 26.3 要用 UNKNOWN 的值，否则 KeyMapping.setAll 会越界
+        int code = defaultKey < 0 ? InputConstants.UNKNOWN.getValue() : defaultKey;
         var km = KeyMappingHelper.registerKeyMapping(
-                new KeyMapping(translationKey, InputConstants.Type.KEYSYM, defaultKey, CATEGORY));
+                new KeyMapping(translationKey, InputConstants.Type.KEYSYM, code, CATEGORY));
         all.add(km);
         return km;
     }
@@ -34,24 +37,17 @@ public final class KeyBindingUtil {
     }
 
     /**
-     * 按 MC 惯例将配置中的裸键码转换为 Key：
-     * 0-7 为鼠标按键(GLFW_MOUSE_BUTTON)，其余为键盘键。
-     * MoulConfig 的 Keybind 编辑器存的就是这种裸键码，鼠标键必须用 Type.MOUSE 创建，
-     * 否则 KeyMapping.matchesMouse 永远匹配不上。
-     * 上限用 MC 自己的 InputConstants.MOUSE_BUTTON_8(=7)，避免直接依赖 GLFW
-     * (后续 MC 版本会移除 GLFW)。
+     * 按 MC 惯例把配置中的裸键码（26.2/GLFW 语义）转换为 Key：
+     * 0-7 为鼠标按键，其余为键盘键。26.3 的换算交给 {@link KeyCodeCompat}。
      */
     public static InputConstants.Key toKey(int configKeyCode) {
-        if (configKeyCode >= 0 && configKeyCode <= InputConstants.MOUSE_BUTTON_8) {
-            return InputConstants.Type.MOUSE.getOrCreate(configKeyCode);
-        }
-        return InputConstants.Type.KEYSYM.getOrCreate(configKeyCode);
+        return KeyCodeCompat.keyFromLegacy(configKeyCode);
     }
 
     /**
-     * 从 KeyMapping 读取当前键码（GLFW key code）。
+     * 从 KeyMapping 读取当前键码，统一换算回配置使用的 GLFW 语义。
      */
     public static int keyCodeFrom(KeyMapping km) {
-        return ((KeyMappingAccessor) (Object) km).getBoundKey().getValue();
+        return KeyCodeCompat.legacyCodeFrom(((KeyMappingAccessor) (Object) km).getBoundKey());
     }
 }

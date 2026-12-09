@@ -13,7 +13,9 @@ import top.babyzombie.addons.util.PlayerScaleState;
 @Mixin(LivingEntityRenderer.class)
 public abstract class PlayerScaleMixin {
 
-    @Inject(method = "extractRenderState*", at = @At("HEAD"))
+    // 26.3 的 LivingEntityRenderer 有两个 extractRenderState 重载，写全描述符避免歧义
+    @Inject(method = "extractRenderState(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;F)V",
+            at = @At("HEAD"))
     private void onExtractState(LivingEntity entity, LivingEntityRenderState state, float partialTicks, CallbackInfo ci) {
         if (entity == Minecraft.getInstance().player) {
             state.setData(PlayerScaleState.IS_LOCAL_PLAYER_STATE, true);

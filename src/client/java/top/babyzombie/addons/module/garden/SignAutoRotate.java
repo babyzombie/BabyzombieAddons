@@ -34,10 +34,22 @@ public final class SignAutoRotate {
             if (!(world.getBlockEntity(hitResult.getBlockPos()) instanceof SignBlockEntity sign))
                 return InteractionResult.PASS;
 
+            //? if >=26.3 {
+            /*var frontText = sign.getText(net.minecraft.world.level.block.entity.SignTextSlot.FRONT);
+            *///?} else {
             var frontText = sign.getFrontText();
+            //?}
             StringBuilder sb = new StringBuilder();
+            //? if >=26.3 {
+            /*var messages = frontText.getMessages(false);
+            for (int i = 0; i < 4; i++) {
+                var line = i < messages.size() ? messages.get(i) : net.minecraft.network.chat.Component.empty();
+                sb.append(ChatUtils.stripColor(line.getString())).append(' ');
+            }
+            *///?} else {
             for (int i = 0; i < 4; i++)
                 sb.append(ChatUtils.stripColor(frontText.getMessage(i, false).getString())).append(' ');
+            //?}
             String text = sb.toString();
 
             Matcher ym = YAW_PATTERN.matcher(text);

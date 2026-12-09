@@ -40,6 +40,25 @@ import java.util.Set;
 public class SubmitNodeCollectionMixin {
     @Shadow @Final public SimpleFeatureRenderPhase outline;
 
+    //? if >=26.3 {
+    /*@Inject(method = "submitModel", at = @At("RETURN"))
+    private <S> void submitDepthOutline(CallbackInfo ci,
+            @Local(name = "model") Model<? super S> model,
+            @Local(name = "state") S state,
+            @Local(name = "renderType") RenderType renderType,
+            @Local net.minecraft.client.renderer.texture.UvMapping uvMapping,
+            @Local(name = "pose") PoseStack.Pose pose) {
+        EntityRenderState ers = CurrentEntityTracker.STATE.get();
+        if (ers == null || !ers.getDataOrDefault(GlowController.NEEDS_DEPTH_TEST, false)) return;
+        if (isSelective(ers)) return;
+        RenderType dt = renderType.isOutline() ? renderType
+            : ((GlowRenderTypeHolder)(Object)renderType).babyzombie$getGlowRenderType().orElse(null);
+        if (dt == null) return;
+        this.outline.submit(new ModelFeatureRenderer.Submit<>(dt, pose, model, state,
+            LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
+            ers.getData(GlowController.DEPTH_GLOW_COLOR), uvMapping, null));
+    }
+    *///?} else {
     @Inject(method = "submitModel", at = @At("RETURN"))
     private <S> void submitDepthOutline(CallbackInfo ci,
             @Local(name = "model") Model<? super S> model,
@@ -58,7 +77,20 @@ public class SubmitNodeCollectionMixin {
             LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
             ers.getData(GlowController.DEPTH_GLOW_COLOR), sprite, null));
     }
+    //?}
 
+    //? if >=26.3 {
+    /*@Inject(method = "submitItem", at = @At("HEAD"))
+    private void submitItemDepthOutline(CallbackInfo ci,
+            @Local(argsOnly = true) PoseStack poseStack,
+            @Local(argsOnly = true) ItemDisplayContext displayContext,
+            @Local(argsOnly = true, ordinal = 2) int outlineColor,
+            @Local(argsOnly = true) int[] tints,
+            @Local(argsOnly = true) net.minecraft.client.resources.model.geometry.ItemQuads itemQuads,
+            @Local(argsOnly = true) ItemStackRenderState.FoilType foilType) {
+        submitItemDepthOutlineImpl(poseStack, displayContext, outlineColor, itemQuads.all());
+    }
+    *///?} else {
     @Inject(method = "submitItem", at = @At("HEAD"))
     private void submitItemDepthOutline(CallbackInfo ci,
             @Local(argsOnly = true) PoseStack poseStack,
@@ -67,6 +99,12 @@ public class SubmitNodeCollectionMixin {
             @Local(argsOnly = true) int[] tints,
             @Local(argsOnly = true) List<BakedQuad> quads,
             @Local(argsOnly = true) ItemStackRenderState.FoilType foilType) {
+        submitItemDepthOutlineImpl(poseStack, displayContext, outlineColor, quads);
+    }
+    //?}
+
+    private void submitItemDepthOutlineImpl(PoseStack poseStack, ItemDisplayContext displayContext,
+                                            int outlineColor, List<BakedQuad> quads) {
         // submitItem 只在 outlineColor != 0 时才会提交 outline；深度测试发光不设 outlineColor，
         // 所以普通物品（无 SpecialModelRenderer）需要在这里补一个深度 outline。
         if (outlineColor != 0) return;
@@ -113,7 +151,12 @@ public class SubmitNodeCollectionMixin {
     private static <S> ModelFeatureRenderer.Submit<S> copySubmitWithRenderType(
             ModelFeatureRenderer.Submit<S> ms, RenderType dt) {
         return new ModelFeatureRenderer.Submit<>(dt, ms.pose(), ms.model(), ms.state(),
-                ms.lightCoords(), ms.overlayCoords(), ms.tintedColor(), ms.sprite(), ms.sheetedDecalPose());
+                ms.lightCoords(), ms.overlayCoords(), ms.tintedColor(),
+                //? if >=26.3
+                //ms.uvMapping(),
+                //? if <26.3
+                ms.sprite(),
+                ms.sheetedDecalPose());
     }
 
     @ModifyArg(method = "submitItem", at = @At(value = "INVOKE",

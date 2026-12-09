@@ -15,6 +15,15 @@ import top.babyzombie.addons.event.AfterWorldRenderEvents;
 @Mixin(GameRenderer.class)
 public class GameRendererCameraCaptureMixin {
 
+    //? if >=26.3 {
+    /*@Inject(method = "render()V",
+            at = @At(value = "INVOKE",
+                    target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel()V",
+                    shift = At.Shift.AFTER))
+    private void babyzombieaddons$afterRenderLevel(CallbackInfo ci) {
+        AfterWorldRenderEvents.fire(net.minecraft.client.Minecraft.getInstance().getDeltaTracker());
+    }
+    *///?} else {
     @Inject(method = "render(Lnet/minecraft/client/DeltaTracker;Z)V",
             at = @At(value = "INVOKE",
                     target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel(Lnet/minecraft/client/DeltaTracker;)V",
@@ -22,4 +31,5 @@ public class GameRendererCameraCaptureMixin {
     private void babyzombieaddons$afterRenderLevel(DeltaTracker deltaTracker, boolean advanceGameTime, CallbackInfo ci) {
         AfterWorldRenderEvents.fire(deltaTracker);
     }
+    //?}
 }
