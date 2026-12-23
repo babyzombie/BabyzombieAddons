@@ -20,7 +20,7 @@ deps.skyblocker_liap = "v6.12.0-beta.1+26.2"
 deps.sodium = "mc26.2-0.9.4-fabric"
 
 ["26.3"]
-deps.fabric_api = "0.168.0+26.3"
+deps.fabric_api = "0.169.4+26.3"
 deps.moulconfig = "modern-26.3:4.8.0"
 deps.mod_menu = "21.0.2"
 deps.rei = "26.3.824"

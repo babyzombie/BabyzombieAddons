@@ -156,10 +156,18 @@ public final class UpdateCheckUtil {
         return tag.startsWith("v") ? tag.substring(1) : tag;
     }
 
-    /** Compare two versions, e.g. "2.0.0" &gt; "2.0.0-alpha.4". */
+    /** Strip the loader's MC suffix from a mod version, e.g. "3.7.1-mc26.3" -&gt; "3.7.1". */
+    private static String stripMcSuffix(String version) {
+        return version.replaceFirst("-mc\\d[\\d.]*(-rc\\.\\d+)?$", "");
+    }
+
+    /**
+     * Compare two versions, e.g. "2.0.0" &gt; "2.0.0-alpha.4".
+     * The current version from FabricLoader may carry a {@code -mc26.3} suffix, which is ignored.
+     */
     public static boolean isNewer(String latest, String current) {
-        var a = splitVersion(latest);
-        var b = splitVersion(current);
+        var a = splitVersion(stripMcSuffix(latest));
+        var b = splitVersion(stripMcSuffix(current));
         int n = Math.min(a.length, b.length);
         for (int i = 0; i < n; i++) {
             int cmp = comparePart(a[i], b[i]);

@@ -4,6 +4,7 @@ import com.mojang.blaze3d.IndexType;
 import com.mojang.blaze3d.PrimitiveTopology;
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import com.mojang.blaze3d.pipeline.ColorTargetState;
 import com.mojang.blaze3d.pipeline.DepthStencilState;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.platform.CompareOp;
@@ -56,15 +57,19 @@ public final class WorldRenderUtils {
     );
     // 线条管线:26.2 的 LINES 管线线宽由 rendertype_lines.vsh 展开(Normal 当线段方向),
     // 屏幕像素语义,远近恒定
+    // 26.3 起 RenderPearl 的 LINES_SNIPPET 不含颜色目标，必须像原版 LINES 一样显式声明 DEFAULT，
+    // 否则与 draw() 的单颜色附件 RenderPass 数量不匹配（26.2 的 snippet 已含，重复设置等价）
     private static final RenderPipeline LINES_DEPTH = RenderPipelines.register(
         RenderPipeline.builder(RenderPipelines.LINES_SNIPPET)
             .withLocation(Identifier.fromNamespaceAndPath(MOD_ID, "pipeline/bza_lines_depth"))
+            .withColorTargetState(ColorTargetState.DEFAULT)
             .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, true))
             .build()
     );
     private static final RenderPipeline LINES_NO_DEPTH = RenderPipelines.register(
         RenderPipeline.builder(RenderPipelines.LINES_SNIPPET)
             .withLocation(Identifier.fromNamespaceAndPath(MOD_ID, "pipeline/bza_lines_no_depth"))
+            .withColorTargetState(ColorTargetState.DEFAULT)
             .withDepthStencilState(Optional.empty())
             .build()
     );
